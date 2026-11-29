@@ -178,7 +178,7 @@
 
 -----------------------------------------------------------------------------------------------------------
 
-### nov 26 2026 ###
+### nov 28 2026 ###
 
 -- overview:
     -- pre-training TBD
@@ -192,25 +192,82 @@
     -- pre-training
     -- fine-tuning
         -- learning curves:
-            -- RUNNING ETF, RTF per cell vs. per pb; ETA friday ish
-                -- checking to see if needs its own rates etc. or same as pb is fine
+            -- DONE elog, rlog, emlp, rmlp length checks
+                -- 300k for finals, 100k for sweeps
         -- baselines:
+            -- PENDING sweeps
         -- no-pt tfs:
+            -- PENDING sweeps; 100k steps, 20 trials
 
 -- notes:
-    -- pre much done porting over sc
-    -- setting to decide on:
-        -- batch_size? (pb use 100)
-            -- batch 100 is chill and can fit on MiG! so 1 sweep run would be 5h and a 300k step run is about 36h
-            -- can this be optimized? or no
-            -- maybe can try to prefetch the next pool in the backgroudn while the gpu trains?
-                -- TESTING rn on oni 
+    -- DONE check on sc of raw top-k on etf vs. rtf
+        -- going to do etf top-k median vs rtf top-k median
+        -- with a secondary analysis being the hvgs and/or etf on top-k raw?
 
 -- next:
     -- pretrain
     -- baselines
     -- no-pt tfs
     -- w-pt tfs
+
+-- on hold:
+    -- label efficiency curves
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+    -- lvl2 moa 5-fold split to combat plate shortcut
+
+-----------------------------------------------------------------------------------------------------------
+
+### nov 29 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines RUNNING sweeps 
+            -- no-pt tfs RUNNING sweeps
+            -- w-pt tfs TBD 
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines TBD 
+            -- no-pt tfs TBD
+            -- w-pt tfs TBD 
+
+-- running:
+    -- top-k panel
+        -- pre-training
+        -- fine-tuning
+            -- baselines:
+                -- RUNNING sweeps
+            -- no-pt tfs:
+                -- RUNNING sweeps; 100k steps, 20 trials
+            -- w-pt tfs:
+                -- TBD after pre-training done
+    -- ETF hvg panel
+        -- pre-training
+        -- fine-tuning
+            -- baselines:
+            -- no-pt tfs:
+            -- w-pt tfs:
+
+-- notes:
+    -- need top-k on all; hvg on all exp inputs
+
+-- next:
+    -- pretrain
+    -- w-pt tfs
+    -- etf hvg panel
+    -- lvl1
 
 -- on hold:
     -- label efficiency curves
