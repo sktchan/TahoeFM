@@ -2,3 +2,5 @@
 # expression z-scores of each sample's top-1024 genes (top-k values at their gene rows, 0 elsewhere, 19020 dims)
 base = "elog_z_lvl2.toml"
 genes = "topk"
+lr = 4.5e-5   # Tahoe sweep tojxd0rj best (j5w02efd)
+weight_decay = 1.0e-3   # Tahoe sweep tojxd0rj best (j5w02efd)

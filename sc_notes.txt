@@ -281,3 +281,62 @@
     -- mlps and logreg w/ same # parameters as tfs
     -- accuracy vs. depth curves for tsc
     -- lvl2 moa 5-fold split to combat plate shortcut
+
+-----------------------------------------------------------------------------------------------------------
+
+### nov 30 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines RUNNING sweeps 
+            -- no-pt tfs RUNNING sweeps
+            -- w-pt tfs TBD 
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines RUNNING
+            -- no-pt tfs RUNNING
+            -- w-pt tfs TBD 
+
+-- running:
+    -- top-k panel
+        -- pre-training
+        -- fine-tuning
+            -- baselines:
+                -- RUNNING sweeps
+            -- no-pt tfs:
+                -- RUNNING sweeps; 100k steps, 20 trials
+            -- w-pt tfs:
+                -- TBD after pre-training done
+    -- ETF hvg panel
+        -- pre-training
+        -- fine-tuning
+            -- baselines:
+            -- no-pt tfs:
+            -- w-pt tfs:
+
+-- notes:
+    -- need top-k on all; hvg on all exp inputs
+
+-- next:
+    -- pretrain
+    -- w-pt tfs
+    -- etf hvg panel
+    -- lvl1
+
+-- on hold:
+    -- label efficiency curves
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+    -- lvl2 moa 5-fold split to combat plate shortcut

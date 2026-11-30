@@ -579,4 +579,71 @@
     -- paired boostrapping
     -- lvl2 moa 5-fold split to combat plate shortcut
         -- or moa probe on finetuned models?
-    
+
+-----------------------------------------------------------------------------------------------------------
+
+### nov 30 2026 ###
+
+-- pb overview:
+    -- ETF hvg panel, RTF top-k panel
+        -- pre-training DONE  
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE lvl2
+            -- no-pt tfs DONE lvl2
+            -- w-pt tfs DONE lvl2
+    -- ETF top-k panel
+        -- pre-training TBD 
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines TBD 
+            -- no-pt tfs TBD
+            -- w-pt tfs TBD
+
+-- running:
+    -- fine-tuning
+        -- baselines:
+            -- TBD lvl1
+        -- no-pt tfs:
+            -- TBD lvl1
+        -- w-pt tfs:
+            -- DONE finals; RTF > ETF
+            -- TBD lvl1
+    -- ETF top-k panel
+        -- pre-training
+            -- RUNNING lr grid
+        -- fine-tuning
+            -- baselines:
+                -- DONE sweeps
+                -- DONE finals
+            -- no-pt tfs:
+                -- RUNNING sweeps
+            -- w-pt tfs:
+    -- also running RTF hvg sweep just in case
+
+-- next:
+    -- lvl1 all (prolly no sweep needed)
+    -- top-k acc
+    -- mlps and logreg w/ same # parameters as tfs
+    -- MoA probe on lvl2?
+    -- ETF w/ z scored values???
+
+-- notes:
+    -- since sc was changed to ETF top-k median, we need to change pb to this as well
+        -- pb hvg gene set is a fixed panel --> thus drugs are small shifts across many genes which is easier for linear models to learn
+        -- in top-k, embeddings and attention learn betweer when set changes from sample to sample
+        -- but baselines should thus use a fixed panel as well for comparison...
+    -- ok so main headline will be etf vs rtf on top-k medians
+    -- with baselines as top-k medians as well
+    -- then reference/ablsation is hvg panel for etf and and exp baselines
+
+-- on hold:
+    -- label efficiency curves
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- lvl2 moa 5-fold split to combat plate shortcut
+        -- or moa probe on finetuned models?

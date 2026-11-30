@@ -2,3 +2,8 @@
 # expression z-scores of each sample's top-1024 genes (top-k values at their gene rows, 0 elsewhere, 19020 dims)
 base = "emlp_z_lvl2.toml"
 genes = "topk"
+lr = 1.7e-5   # Tahoe sweep dbuozcgm best (yr2q58ri)
+drop_prob = 0.18   # Tahoe sweep dbuozcgm best (yr2q58ri)
+weight_decay = 2.2e-3   # Tahoe sweep dbuozcgm best (yr2q58ri)
+n_layers = 6   # Tahoe sweep dbuozcgm best (yr2q58ri)
+mlp_hidden_dim = 512   # Tahoe sweep dbuozcgm best (yr2q58ri)
