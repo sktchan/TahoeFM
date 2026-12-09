@@ -340,3 +340,515 @@
     -- mlps and logreg w/ same # parameters as tfs
     -- accuracy vs. depth curves for tsc
     -- lvl2 moa 5-fold split to combat plate shortcut
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 1 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines RUNNING sweeps 
+            -- no-pt tfs RUNNING sweeps
+            -- w-pt tfs TBD 
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines RUNNING
+            -- no-pt tfs RUNNING
+            -- w-pt tfs TBD 
+
+-- running:
+    -- top-k panel
+        -- pre-training
+        -- fine-tuning
+            -- baselines:
+                -- DONE logreg sweeps
+                -- RUNNING mlp sweeps; ETA wed/thurs
+            -- no-pt tfs:
+                -- RUNNING sweeps; 100k steps, 20 trials
+            -- w-pt tfs:
+                -- TBD after pre-training done
+    -- ETF hvg panel
+        -- pre-training
+        -- fine-tuning
+            -- baselines:
+            -- no-pt tfs:
+            -- w-pt tfs:
+
+-- notes:
+    -- need top-k on all; hvg on all exp inputs
+
+-- next:
+    -- pretrain
+    -- w-pt tfs
+    -- etf hvg panel
+    -- lvl1
+
+-- on hold:
+    -- label efficiency curves
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+    -- lvl2 moa 5-fold split to combat plate shortcut
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 2 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines RUNNING sweeps 
+            -- no-pt tfs RUNNING sweeps
+            -- w-pt tfs TBD 
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines RUNNING
+            -- no-pt tfs RUNNING
+            -- w-pt tfs TBD 
+
+-- running:
+    -- top-k panel
+        -- pre-training
+        -- fine-tuning
+            -- baselines:
+                -- DONE sweeps
+            -- no-pt tfs:
+                -- RUNNING sweeps; ETA fri
+            -- w-pt tfs:
+                -- TBD after pre-training done
+    -- ETF hvg panel
+        -- pre-training
+        -- fine-tuning
+            -- baselines:
+            -- no-pt tfs:
+            -- w-pt tfs:
+
+-- notes:
+    -- need top-k on all; hvg on all exp inputs
+
+-- next:
+    -- pretrain
+    -- w-pt tfs
+    -- etf hvg panel
+    -- lvl1
+
+-- on hold:
+    -- label efficiency curves
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+    -- lvl2 moa 5-fold split to combat plate shortcut
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 3 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines RUNNING sweeps 
+            -- no-pt tfs RUNNING sweeps
+            -- w-pt tfs TBD 
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines RUNNING
+            -- no-pt tfs RUNNING
+            -- w-pt tfs TBD 
+
+-- running:
+    -- top-k panel
+        -- pre-training
+        -- fine-tuning
+            -- baselines:
+                -- RUNNING finals; ETA 
+            -- no-pt tfs:
+                -- RUNNING sweeps; ETA fri
+            -- w-pt tfs:
+                -- TBD after pre-training done
+    -- ETF hvg panel
+        -- pre-training
+        -- fine-tuning
+            -- baselines:
+            -- no-pt tfs:
+            -- w-pt tfs:
+
+-- notes:
+    -- need top-k on all; hvg on all exp inputs
+
+-- next:
+    -- pretrain
+    -- w-pt tfs
+    -- etf hvg panel
+    -- lvl1
+
+-- on hold:
+    -- label efficiency curves
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+    -- lvl2 moa 5-fold split to combat plate shortcut
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 4 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines DONE
+            -- no-pt tfs RUNNING sweeps
+            -- w-pt tfs TBD 
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines TBD
+            -- no-pt tfs TBD
+            -- w-pt tfs TBD 
+
+-- running:
+    -- top-k panel
+        -- pre-training
+            -- RUNNING gates to see if things r working ok; 
+            -- TBD lr grids 
+        -- fine-tuning
+            -- no-pt tfs:
+                -- RUNNING finals; ETA sat
+            -- w-pt tfs:
+                -- TBD after pre-training done
+    -- ETF hvg panel
+        -- pre-training
+        -- fine-tuning
+            -- baselines:
+            -- no-pt tfs:
+            -- w-pt tfs:
+
+-- notes:
+    -- rank baselines > exp baselines;
+        -- could be due to emlp overfitting or not being fully tuned
+        -- or purely because single-cell values carry little info beyond order
+    -- later could do a set control test for baselines:
+        -- each feature is just 1 if the gene is in the cell's top-1024 and 0 otherwise
+        -- if that scores about the same as rank and expression, then on cells the signal is mostly which genes are detected
+        -- thus two encodings tie because neither adds much on top
+
+-- next:
+    -- pretrain
+    -- w-pt tfs
+    -- etf hvg panel
+    -- lvl1
+    -- trivial baselines
+    -- set control test?
+
+-- on hold:
+    -- label efficiency curves
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+    -- lvl2 moa 5-fold split to combat plate shortcut
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 5 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines DONE
+            -- no-pt tfs RUNNING sweeps
+            -- w-pt tfs TBD 
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines TBD
+            -- no-pt tfs TBD
+            -- w-pt tfs TBD 
+
+-- running:
+    -- top-k panel
+        -- pre-training
+            -- RUNNING lr grids 
+        -- fine-tuning
+            -- no-pt tfs:
+                -- RUNNING finals; ETA sat
+            -- w-pt tfs:
+                -- TBD after pre-training done
+    -- ETF hvg panel
+        -- pre-training
+        -- fine-tuning
+            -- baselines:
+                -- RUNNING elog, elda, emlp, etf sweeps
+            -- no-pt tfs:
+            -- w-pt tfs:
+
+-- notes:
+    -- rank baselines > exp baselines;
+        -- could be due to emlp overfitting or not being fully tuned
+        -- or purely because single-cell values carry little info beyond order
+    -- later could do a set control test for baselines:
+        -- each feature is just 1 if the gene is in the cell's top-1024 and 0 otherwise
+        -- if that scores about the same as rank and expression, then on cells the signal is mostly which genes are detected
+        -- thus two encodings tie because neither adds much on top
+
+-- next:
+    -- pretrain
+    -- w-pt tfs
+    -- etf hvg panel
+    -- lvl1
+    -- trivial baselines
+    -- set control test?
+
+-- on hold:
+    -- label efficiency curves
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+    -- lvl2 moa 5-fold split to combat plate shortcut
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 7 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training DONE
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines DONE
+            -- no-pt tfs DONE
+            -- w-pt tfs TBD 
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines RUNNING
+            -- no-pt tfs RUNNING
+            -- w-pt tfs TBD 
+
+-- running:
+    -- top-k panel
+        -- pre-training
+            -- DONE lr grids 
+        -- fine-tuning
+            -- no-pt tfs:
+                -- DONE finals; RTF ~ ETF < baselines
+            -- w-pt tfs:
+                -- RUNNING sweeps
+    -- ETF hvg panel
+        -- pre-training
+        -- fine-tuning
+            -- baselines:
+                -- RUNNING sweeps
+            -- no-pt tfs:
+                -- RUNNING sweeps
+            -- w-pt tfs:
+
+-- notes:
+    -- lvl3:
+        -- not sure if it should be one cell input or pseudobulk input or multiple cells input
+            -- doing the same as State; proivde a set of reference cells, each encoded on their own then pooled
+            -- but this reulst in encoder running once per cell in the set (State does 256)
+
+-- next:
+    -- w-pt tfs
+    -- etf hvg panel
+    -- lvl1
+    -- trivial baselines
+    -- set control test?
+
+-- on hold:
+    -- label efficiency curves
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+    -- lvl2 moa 5-fold split to combat plate shortcut
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 8 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training DONE
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE
+            -- no-pt tfs DONE
+            -- w-pt tfs RUNNING
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- log/mlp baselines RUNNING
+            -- no-pt tfs RUNNING
+            -- w-pt tfs TBD 
+
+-- running:
+    -- top-k panel
+        -- fine-tuning
+            -- w-pt tfs:
+                -- RUNNING sweeps; ETA fri
+    -- ETF hvg panel
+        -- pre-training
+            -- TBD
+        -- fine-tuning
+            -- baselines:
+                -- RUNNING sweeps; ETA td
+            -- no-pt tfs:
+                -- RUNNING sweeps; ETA td
+            -- w-pt tfs:
+    -- lvl3:
+        -- DONE MLP on 5uM vs all doses
+            -- mlp shows no dose preference
+        -- DONE floors on top-k 
+            -- on pb, top-k is weakest input for ridge
+                -- but maybe this is because linear models cannot do with genes outside a profile's top 1024
+            -- mean of single cell top k matches pb ridge on hvg
+            -- ridge scores higher with all doses than with 5uM input only
+
+-- notes:
+    -- lvl3:
+        -- not sure if it should be one cell input or pseudobulk input or multiple cells input
+            -- doing the same as State; proivde a set of reference cells, each encoded on their own then pooled
+            -- but this reulst in encoder running once per cell in the set (State does 256)
+        -- headline score:
+            -- 5uM over 5 splits; 
+            -- pearson minus plate effects
+            -- share of replicate ceiling
+            -- supplement:
+                -- pearson delta (across genes, per profile)
+        -- input:
+            -- 5M NCI cells across 12k wells; per-well median is 3883
+                -- thus 1k cells is about 25% of a typical well (at test)
+            -- encoder produces 1 vector per cell, then these vecors are averaged
+            -- how many cells per training step to use? state uses 256; its ablations found larger sets as better
+                -- can sweep training set size to check
+            -- most scFMs use one cell input, can still sweep^ to check
+            -- for baselines:
+                -- mlp can take each cell, then avg hidden vectors, then apply output layer
+                -- ridge: ridge on a set of cells = ridge on the mean of cells
+                    -- can run a floor of ridge on each gene's mean + fraction of cells expressing it
+        -- output:
+            -- pseudobulk
+            -- predicting cell distirbutions would need distribution losses, metrics, etc. which is prolly not worth
+                -- thus cannot do one cell out and then average the scores of all output cells
+            -- score is per gene across drugs thus output has to be 1 fixed list for every example
+                -- thus top-k cannot be used as the output
+            -- input and output don't need same genes tho
+                -- in field, hvg inputs do hvg outputs and top-k inputs do all genes output
+            -- ridge on top-k will show how much drug signal carries for hvg outputs
+            -- ok so if we keep as-is (top-k output hvg with side test of hvg etf output hvg)
+                -- rtf hvg not needed unless etf hvg is significantly better
+                -- esp b/c on cells, hvg panel is 92% zeroes and most scFMs use top-k
+        -- pred. same well vs. other well:
+            -- other well is better, same well is what the field does tho
+        -- 37 test drugs:
+            -- dropped 10 training drugs that cluster with test drugs
+            -- no test drug has a training drug at Tanimoto ≥ 0.6 (max 0.59)
+            -- mechanism: mostly seen   
+                -- 36 of 37 share a fine MoA class with a training drug 
+                -- but in the field, unseen drugs separated by structure is the strict end of common practice
+                    -- mechanism-held-out splits are rare and would leave few test drugs.
+        -- unseen target cl:
+            -- lincs uses seen targets, new drugs
+            -- target ID as input works only for lines seen in training
+            -- use case is likely new drug, screened once in a reference line, predicted for various other lines
+            -- although new target lines could be a later secondary result
+                -- zero-shot or few-shot can do this later!
+                -- pretraining saw the cl but not the cl with the test drugs so would be fine to do later
+        -- dose:
+            -- w/ all 3 inputs:
+                -- targets: 5/0.5/0.05uM
+                -- references: one dose step down
+            -- w/ one input:
+                -- target: 5uM
+                -- reference: 0.5uM
+                -- although this results in fewer training examples by about 39%...
+            -- cannot avg the doses; this changes the response shape (drug/dose interaction is proven to be a thing)
+                -- qichen avgs scores over a drugs doses, then over drugs which is a scoring thing not an output thing
+            -- best to likely keep as 5uM and 0.5uM
+                -- can do a check on emlp on 5uM vs all doses
+            -- best to actually just do all doses:
+                -- targets: 5/0.5/0.05uM
+                -- references: one dose step down
+                -- allows for more training examples, which is kinda the point of tahoe
+        -- # reference cells at test:
+            -- 1000 cells < whole-well pseudobulk wrt performance
+            -- or can just test on all cells
+        -- lincs lvl3 checkpts and hyperparams were chosen based off of raw pearson, is this standard in the field or no?
+            -- common in field to use lowest validation loss
+            -- can select instead based off of validation MSE loss!
+    -- do we mask attention padding thing?
+        -- yes, padding only happens when there are fewer than k detected genes
+        -- every block gets a key mask, so no tokens attend to a pad slot
+
+-- next:
+    -- lvl1
+    -- trivial baselines
+    -- set control test?
+
+-- on hold:
+    -- label efficiency curves
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+    -- lvl2 moa 5-fold split to combat plate shortcut
+    -- zero or one-shot unseen target cl on lvl3

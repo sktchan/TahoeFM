@@ -647,3 +647,341 @@
     -- paired boostrapping
     -- lvl2 moa 5-fold split to combat plate shortcut
         -- or moa probe on finetuned models?
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 1 2026 ###
+
+-- pb overview:
+    -- ETF hvg panel, RTF top-k panel
+        -- pre-training DONE  
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE lvl2
+            -- no-pt tfs DONE lvl2
+            -- w-pt tfs DONE lvl2
+    -- ETF top-k panel
+        -- pre-training TBD 
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines TBD 
+            -- no-pt tfs TBD
+            -- w-pt tfs TBD
+
+-- running:
+    -- fine-tuning
+        -- baselines:
+            -- TBD lvl1
+        -- no-pt tfs:
+            -- TBD lvl1
+        -- w-pt tfs:
+            -- DONE finals; RTF > ETF
+            -- TBD lvl1
+    -- ETF top-k panel
+        -- pre-training
+            -- DONE
+        -- fine-tuning
+            -- baselines:
+                -- DONE sweeps
+                -- RUNNING finals
+            -- no-pt tfs:
+                -- RUNNING sweeps/finals
+            -- w-pt tfs:
+    -- DONE RTF hvg sweep just in case
+        -- basically did just as bad as ETF hvg
+
+-- next:
+    -- lvl1 all (prolly no sweep needed)
+    -- top-k acc
+    -- mlps and logreg w/ same # parameters as tfs
+    -- MoA probe on lvl2?
+    -- ETF w/ z scored values???
+
+-- notes:
+    -- ya so w ETF top-k panel it gets about the same as RTF
+
+-- on hold:
+    -- label efficiency curves
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- lvl2 moa 5-fold split to combat plate shortcut
+        -- or moa probe on finetuned models?
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 2 2026 ###
+
+-- pb overview:
+    -- ETF hvg panel, RTF top-k panel
+        -- pre-training DONE  
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE lvl2
+            -- no-pt tfs DONE lvl2
+            -- w-pt tfs DONE lvl2
+    -- ETF top-k panel
+        -- pre-training TBD 
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines TBD 
+            -- no-pt tfs TBD
+            -- w-pt tfs TBD
+
+-- running:
+    -- fine-tuning
+        -- baselines:
+            -- TBD lvl1
+        -- no-pt tfs:
+            -- TBD lvl1
+        -- w-pt tfs:
+            -- DONE finals; RTF > ETF
+            -- TBD lvl1
+    -- ETF top-k panel
+        -- pre-training
+            -- DONE
+        -- fine-tuning
+            -- baselines:
+                -- DONE finals
+            -- no-pt tfs:
+                -- DONE finals
+            -- w-pt tfs:
+                -- RUNNING sweeps/finals; ETA fri/sat
+
+-- next:
+    -- lvl1 all (prolly no sweep needed)
+    -- top-k acc
+    -- mlps and logreg w/ same # parameters as tfs
+    -- MoA probe on lvl2?
+    -- ETF w/ z scored values???
+
+-- notes:
+    -- ya so w ETF top-k panel it gets about the same as RTF
+
+-- on hold:
+    -- label efficiency curves
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- lvl2 moa 5-fold split to combat plate shortcut
+        -- or moa probe on finetuned models?
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 3 2026 ###
+
+-- pb overview:
+    -- ETF hvg panel, RTF top-k panel
+        -- pre-training DONE  
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE lvl2
+            -- no-pt tfs DONE lvl2
+            -- w-pt tfs DONE lvl2
+    -- ETF top-k panel
+        -- pre-training TBD 
+        -- fine-tuning 
+            -- trivial baselines TBD
+            -- log/mlp baselines TBD 
+            -- no-pt tfs TBD
+            -- w-pt tfs TBD
+
+-- running:
+    -- fine-tuning
+        -- baselines:
+            -- TBD lvl1
+        -- no-pt tfs:
+            -- TBD lvl1
+        -- w-pt tfs:
+            -- DONE finals; RTF > ETF
+            -- TBD lvl1
+    -- ETF top-k panel
+        -- pre-training
+            -- DONE
+        -- fine-tuning
+            -- baselines:
+                -- DONE finals
+            -- no-pt tfs:
+                -- DONE finals
+            -- w-pt tfs:
+                -- RUNNING finals; ETA tmo
+
+-- next:
+    -- lvl1 all (prolly no sweep needed)
+    -- top-k acc
+    -- mlps and logreg w/ same # parameters as tfs
+    -- lvl3
+    -- MoA probe on lvl2?
+    -- ETF w/ z scored values???
+
+-- notes:
+    -- ya so w ETF top-k panel it gets about the same as RTF
+
+-- on hold:
+    -- label efficiency curves
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- lvl2 moa 5-fold split to combat plate shortcut
+        -- or moa probe on finetuned models?
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 4 2026 ###
+
+-- pb overview:
+    -- ETF hvg panel, RTF top-k panel
+        -- pre-training DONE  
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE lvl2
+            -- no-pt tfs DONE lvl2
+            -- w-pt tfs DONE lvl2
+    -- ETF top-k panel
+        -- pre-training DONE 
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE 
+            -- no-pt tfs DONE
+            -- w-pt tfs RUNNING
+
+-- running:
+    -- fine-tuning
+        -- baselines:
+            -- TBD lvl1
+        -- no-pt tfs:
+            -- TBD lvl1
+        -- w-pt tfs:
+            -- TBD lvl1
+    -- ETF top-k panel
+            -- w-pt tfs:
+                -- DONE finals; scratch is best...
+
+-- next:
+    -- lvl1 all (prolly no sweep needed) on top-k panels only
+    -- top-k acc
+    -- mlps and logreg w/ same # parameters as tfs
+    -- lvl3
+    -- MoA probe on lvl2?
+
+-- notes:
+    -- across all lvl2 so far:
+        -- when using top-k, 
+            -- rmlp > emlp > rlog > elog > tfs
+            -- scratch > erecon > mlm etf > lrecon > mlm rtf
+        -- but when we use hvgs, exp ~ rank mlp
+    -- so it seems like encoding doesn't matter; more so gene set matters
+    -- etf is not stsandardized but exp baselines are... 
+        -- DONE a check on etf just to see if it improves... (tok norm vs. per-gene; tok-norm vs. off)
+        -- per-gene z score makes etf worse (best is raw + tok_norm)
+    -- lvl3:
+        -- is split done correctly??? lincs uses butina structure, but should i be using:
+            -- mechanism held-out split?
+            -- 5fold where each compound is tested once?
+        -- need to also validate the reference cl chosen
+
+-- on hold:
+    -- label efficiency curves
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- lvl2 moa 5-fold split to combat plate shortcut
+        -- or moa probe on finetuned models?
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 7 2026 ###
+
+-- pb overview:
+    -- ETF hvg panel, RTF top-k panel
+        -- pre-training DONE  
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE 
+            -- no-pt tfs DONE 
+            -- w-pt tfs DONE 
+    -- ETF top-k panel
+        -- pre-training DONE 
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE 
+            -- no-pt tfs DONE
+            -- w-pt tfs DONE
+
+-- running:
+    -- TBD lvl3
+
+-- next:
+    -- MoA probe on lvl2
+    -- top-k acc
+    -- label efficiency curves
+    -- lvl3
+    -- mlps and logreg w/ same # parameters as tfs
+
+-- notes:
+    -- lvl3:
+        -- is split done correctly??? lincs uses butina structure, but should i be using:
+            -- mechanism held-out split?
+                -- no need; labels are missing in tahoe
+            -- 5fold where each compound is tested once?
+                -- can consider it later?
+        -- need to also validate the reference cl chosen
+            -- NCI bc all are abt the same 
+        -- using all 3 doses in training; no dose emb needed bc plate ID carries dose
+        -- take reference from same well vs reference from other well;
+            -- use case is "measure a new drug in one reference line, predict the others"
+            -- in practice the reference would be measured in its own experiment, never in the target's well
+            -- only the other-well version matches that
+            -- would need doubel teh numbers of finals tho
+        
+
+-- on hold:
+    -- ablations
+        -- one arm scaled up architecture
+    -- lvl3 tests + ceiling/floor
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- lvl2 moa 5-fold split to combat plate shortcut
+        -- or moa probe on finetuned models?
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 8 2026 ###
+
+-- running:
+    -- TBD lvl3
+
+-- next:
+    -- MoA probe on lvl2?
+    -- top-k acc
+    -- label efficiency curves
+    -- lvl3
+    -- mlps and logreg w/ same # parameters as tfs
+
+-- notes:
+    -- lvl3:
+        -- using all 3 doses in training; no dose emb needed bc plate ID carries dose
+        -- take reference from same well vs reference from other well;
+            -- would need double the numbers of finals if we were to do both, is this worth
+        -- lincs lvl3 checkpts and hyperparams were chosen based off of raw pearson, is this standard in the field or no?
+
+-- on hold:
+    -- 5 fold where each compound is tested once in lvl3
+    -- ablations
+        -- one arm scaled up architecture
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
