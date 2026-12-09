@@ -5,8 +5,8 @@ using TahoeFM, Printf
 name = ARGS[1]
 fixed = Dict{String,String}(String.(split(a, "="; limit=2)) for a in ARGS[2:end])
 dry = lowercase(pop!(fixed, "dry", "false")) == "true"
-# W&B project for the sweep and its trials (finals go to tahoe-pb-lvl1-runs / tahoe-pb-lvl2-runs, tests to tahoe-test); dataset=sc sweeps single cells (tahoe-sc-*)
-project = pop!(fixed, "project", "tahoe-$(get(fixed, "dataset", "pb"))-lvl2-sweeps")
+# W&B project for the sweep and its trials (finals go to tahoe-pb-lvl1-runs / tahoe-pb-lvl2-runs, tests to tahoe-test); dataset=sc sweeps single cells (tahoe-sc-*); lvl3: tahoe-<dataset>-lvl3-sweeps
+project = pop!(fixed, "project", "tahoe-$(get(fixed, "dataset", "pb"))-$(endswith(name, "_lvl3") ? "lvl3" : "lvl2")-sweeps")
 # trial length: sweep_steps=<n>; default = the LincsFM protocol (lvl1 10k, else 40k), TBD on Tahoe by the sweep-length check
 steps = pop!(fixed, "sweep_steps", "")
 
@@ -22,7 +22,7 @@ ftarm = join(ftbase, '_')
 config = stage == "pt" ? "configs/pretrain/$arm.toml" :
          stage == "ft" ? "configs/finetune/$ftarm.toml" :
          stage == "bl" ? "configs/baselines/$arm.toml" : error("sweep name must start with pt_, ft_ or bl_")
-stage == "pt" || level in ("lvl1", "lvl2") || error("sweep name must end in _lvl1 or _lvl2")
+stage == "pt" || level in ("lvl1", "lvl2", "lvl3") || error("sweep name must end in _lvl1, _lvl2 or _lvl3")
 stage == "bl" && !occursin("mlp", arm) && !occursin("log", arm) && error("bl sweeps are for the mlp and logistic baselines")
 isfile(joinpath(TahoeFM.PKG_DIR, config)) || error("no config $config")
 
@@ -30,10 +30,12 @@ isfile(joinpath(TahoeFM.PKG_DIR, config)) || error("no config $config")
 stage == "ft" && !startswith(ftarm, "scratch_") && get!(fixed, "ckpt", "@$(objective)_" * join(ftbase[2:end], '_'))
 
 lr = TahoeFM.read_toml(joinpath(TahoeFM.PKG_DIR, config))["lr"]
-# single-cell sweeps get an sc_ prefix (wandb name and yaml file), so they do not overwrite the pseudobulk yaml of the same arm
-tag = get(fixed, "dataset", "pb") == "sc" ? "sc_" : ""
+# single-cell sweeps get an sc_ prefix (lvl3: sc<set size>_) on the wandb name and yaml file, so they do not overwrite the pseudobulk yaml of the same arm
+tag = get(fixed, "dataset", "pb") == "sc" ? (level == "lvl3" ? "sc$(get(fixed, "lvl3_set_size", TahoeFM.DEFAULTS["lvl3_set_size"]))_" : "sc_") : ""
 vals = Dict("NAME" => tag * name, "CONFIG" => config, "PROJECT" => project, "LEVEL" => level,
-            "MAX_STEPS" => isempty(steps) ? (level == "lvl1" ? "10000" : "40000") : steps, "EVAL_EVERY" => level == "lvl1" ? "1000" : "500",
+            "MAX_STEPS" => isempty(steps) ? (level == "lvl1" ? "10000" : level == "lvl3" ? "20000" : "40000") : steps, "EVAL_EVERY" => level == "lvl1" ? "1000" : "500",
+            # lvl3 trials are ranked by the lowest validation loss (MSE on per-gene z), lvl1 / lvl2 by the best validation accuracy
+            "METRIC" => level == "lvl3" ? "best_val_loss" : "best_val_acc", "GOAL" => level == "lvl3" ? "minimize" : "maximize",
             "LR_GRID" => @sprintf("[%.3g, %.3g, %.3g]", lr / 3, lr, lr * 3),
             "FIXED" => join(["  $k:\n    value: \"$v\"\n" for (k, v) in sort(collect(fixed))]))
 template = stage == "bl" && occursin("log", arm) ? "bl_log" : stage

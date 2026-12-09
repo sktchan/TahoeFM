@@ -1,0 +1,12 @@
+# lvl3 relu MLP: z-scored top-1024 values of the reference units (19020 dims, clip +-10) + target / plate embeddings -> target profile; values as the Dec 8 dose check, TBD by sweep
+model = "emlp"
+level = "lvl3"
+standardize = true
+clip = 10
+lr = 3e-4             # TBD
+drop_prob = 0.1       # TBD
+n_layers = 2          # TBD
+mlp_hidden_dim = 1024 # TBD
+batch_size = 16       # reference sets per step; TBD
+max_steps = 20000     # TBD
+eval_every = 500

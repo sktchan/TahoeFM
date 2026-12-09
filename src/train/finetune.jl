@@ -1,6 +1,7 @@
 # end-to-end finetuning on lvl1 (cell line) or lvl2 (drug); mode scratch (T0), random (T1) or pretrained (T2); test, reloc and per-dose accuracy; saves the encoders as checkpoints
 
 function finetune(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
+    cfg["level"] == "lvl3" && return finetune_lvl3(cfg; data)
     set_math!(cfg)
     seed = cfg["seed"]; bs = cfg["batch_size"]; total = cfg["max_steps"]; lr = Float64(cfg["lr"])
     mode = cfg["mode"]; input = parse_input(cfg["input"]); level = cfg["level"]

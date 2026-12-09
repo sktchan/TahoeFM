@@ -1,0 +1,10 @@
+# lvl3 relu MLP: top-1024 rank features of the reference units ((K + 1 - r) / K, 19020 dims) + target / plate embeddings -> target profile; values TBD by sweep
+model = "rmlp"
+level = "lvl3"
+lr = 3e-4             # TBD
+drop_prob = 0.1       # TBD
+n_layers = 2          # TBD
+mlp_hidden_dim = 1024 # TBD
+batch_size = 16       # reference sets per step; TBD
+max_steps = 20000     # TBD
+eval_every = 500

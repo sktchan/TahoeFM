@@ -3,6 +3,7 @@
 include("logistic.jl")
 include("mlp.jl")
 include("trivial.jl")
+include("linear_lvl3.jl")
 
 _flag(x) = x isa Bool ? x : x != 0
 
@@ -93,6 +94,7 @@ end
 
 # train one logistic / MLP baseline with the finetune() loop conventions (train/classify.jl)
 function baseline(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
+    cfg["level"] == "lvl3" && return baseline_lvl3(cfg; data)
     set_math!(cfg)
     model_name = cfg["model"]; level = cfg["level"]
     model_name in ("elda", "rlda") && return lda_baseline(cfg; data)
