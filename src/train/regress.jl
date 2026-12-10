@@ -80,9 +80,15 @@ function lvl3_batch(U::Lvl3Units, ks, trex, t::Lvl3Task, ys, rng::AbstractRNG, n
 end
 dev_batch(b) = (x = dev(b.x), A = dev(b.A), set = dev(b.set), target = dev(b.target), plate = dev(b.plate), y = dev(b.y))
 
+# encoder chunks of micro units; padded single cells sorted by length, each chunk trimmed to its longest cell (length-grouped batching as Geneformer / HF
+# group_by_length; exact: padding is masked and pooled out)
+unit_chunks(x, n::Integer, micro::Integer) = (l = pad_len(x); p = isnothing(l) ? collect(1:n) : sortperm(l); [p[s:min(s + micro - 1, n)] for s in 1:micro:n])
+chunk_units(x, c) = x[:, c]
+chunk_units(x::TopkInput, c) = isnothing(x.len) ? x[:, c] : (L = Int(maximum(x.len[c])); TopkInput(x.ids[1:L, c], x.v[1:L, c], x.len[c]))
+
 # set encodings (D x sets) with the encoder run on micro units at a time (micro = 0: all at once)
 set_encode(m, x, A, micro::Integer) = micro <= 0 || micro >= size(A, 1) ? unit_encode(m, x) * A :
-    sum(unit_encode(m, x[:, c]) * A[c, :] for c in (s:min(s + micro - 1, size(A, 1)) for s in 1:micro:size(A, 1)))
+    sum(unit_encode(m, chunk_units(x, c)) * A[c, :] for c in unit_chunks(x, size(A, 1), micro))
 
 # MSE gradient; micro > 0 runs the encoder on micro units at a time: set encodings first without gradient, then each chunk's encoder gradient from the loss
 # gradient of the set encodings (exact without dropout; with dropout the two passes draw different masks)
@@ -93,8 +99,8 @@ function _lvl3_grad(model, b, micro::Integer)
     H = set_encode(model, b.x, b.A, micro)
     r = Flux.withgradient((m, h) -> Flux.mse(set_head(m, NNlib.gather(h, b.set), b.target, b.plate), b.y), model, H)
     g = r.grad[1]; gh = r.grad[2]
-    for s in 1:micro:size(b.A, 1)
-        c = s:min(s + micro - 1, size(b.A, 1)); xc = b.x[:, c]; Ac = b.A[c, :]
+    for c in unit_chunks(b.x, size(b.A, 1), micro)
+        xc = chunk_units(b.x, c); Ac = b.A[c, :]
         g = Flux.Zygote.accum(g, Flux.gradient(m -> sum((unit_encode(m, xc) * Ac) .* gh), model)[1])
     end
     return r.val, g
@@ -129,14 +135,14 @@ function lvl3_predict(m, t::Lvl3Task, U::Lvl3Units, sets, ys, exs; n::Integer = 
 end
 
 # training loop: each step draws sets uniformly from those with training examples (pseudobulks: batch_size sets; cells: lvl3_cells_per_step / lvl3_set_size sets of
-# lvl3_set_size random cells) with every training example of each; validation every eval_every steps (default one pass over the training sets) on lvl3_val_cells
+# lvl3_set_size random cells) with every training example of each; validation every eval_every steps (default 1000, as the sweeps) on lvl3_val_cells
 # fixed cells per set; best = lowest validation loss (MSE on per-gene z, the training loss); always runs max_steps; test on every cell, scored for the final and best states
 function train_regressor!(model, opt, t::Lvl3Task, U::Lvl3Units, sets, ys, sp, cfg::Dict; lr_scale! = nothing)
     total = cfg["max_steps"]; micro = Int(get(cfg, "micro_bs", 0)); n = U.sc ? Int(get(cfg, "lvl3_set_size", 16)) : 0
     S = U.sc ? max(1, Int(get(cfg, "lvl3_cells_per_step", 1000)) ÷ n) : Int(cfg["batch_size"])
     wu = isnothing(lr_scale!) ? 0 : Int(get(cfg, "warmup_steps", 0)); wu > 0 && lr_scale!(1 / wu)
     trex = [Int[] for _ in sets.src]; for e in sp.train; push!(trex[sets.ex[e]], e); end; trs = findall(!isempty, trex)
-    eval_every = Int(get(cfg, "eval_every", max(1, cld(length(trs), S)))); vcells = Int(get(cfg, "lvl3_val_cells", 1000))
+    eval_every = Int(get(cfg, "eval_every", 1000)); vcells = Int(get(cfg, "lvl3_val_cells", 1000))
     ev = cond_exs(t, sp.val); et = cond_exs(t, sp.test); Yv = t.Y[:, ev]
     pred(exs, nc) = lvl3_predict(model, t, U, sets, ys, exs; n, ncell = nc, micro = Int(get(cfg, "eval_bs", 256)))
     rng = MersenneTwister(cfg["seed"]); Flux.trainmode!(model)

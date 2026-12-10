@@ -852,3 +852,61 @@
     -- accuracy vs. depth curves for tsc
     -- lvl2 moa 5-fold split to combat plate shortcut
     -- zero or one-shot unseen target cl on lvl3
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 9 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training DONE
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE
+            -- no-pt tfs DONE
+            -- w-pt tfs RUNNING
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- log/mlp baselines RUNNING
+            -- no-pt tfs RUNNING
+            -- w-pt tfs TBD 
+
+-- running:
+    -- top-k panel
+        -- fine-tuning
+            -- w-pt tfs:
+                -- RUNNING sweeps; ETA sat
+    -- ETF hvg panel
+        -- pre-training
+            -- TBD
+        -- fine-tuning
+            -- baselines:
+                -- RUNNING finals; PENDING mlp finals
+            -- no-pt tfs:
+                -- PENDING finals
+            -- w-pt tfs:
+    -- RUNNING lvl1 trivial baselines
+
+-- notes:
+    -- lvl3:
+        -- 
+
+-- next:
+    -- lvl1
+    -- trivial baselines
+    -- set control test?
+
+-- on hold:
+    -- label efficiency curves
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+    -- lvl2 moa 5-fold split to combat plate shortcut
+    -- zero or one-shot unseen target cl on lvl3
+    -- input_scale if needed on mlp

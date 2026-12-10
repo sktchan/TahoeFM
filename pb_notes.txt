@@ -985,3 +985,35 @@
     -- T1: honestly not sure if we need
     -- LDA probe: much later issue
     -- paired boostrapping
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 9 2026 ###
+
+-- running:
+    -- TBD lvl3
+    -- DONE top-k acc
+    -- RUNNING mlps and logreg w/ same # parameters as tfs
+
+-- next:
+    -- MoA probe on lvl2?
+    -- label efficiency curves
+    -- lvl3
+    -- input_scale if needed on mlp
+
+-- notes:
+    -- lvl3:
+        -- using all 3 doses in training; no dose emb needed bc plate ID carries dose
+        -- take reference from same well vs reference from other well;
+            -- would need double the numbers of finals if we were to do both, is this worth
+            -- updated to only use reference from other well for now
+        -- lincs lvl3 checkpts and hyperparams were chosen based off of raw pearson, is this standard in the field or no?
+            -- updated to choose off of validation loss mse
+
+-- on hold:
+    -- 5 fold where each compound is tested once in lvl3
+    -- ablations
+        -- one arm scaled up architecture
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
