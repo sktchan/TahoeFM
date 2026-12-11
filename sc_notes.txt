@@ -910,3 +910,92 @@
     -- lvl2 moa 5-fold split to combat plate shortcut
     -- zero or one-shot unseen target cl on lvl3
     -- input_scale if needed on mlp
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 10 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training DONE
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE
+            -- no-pt tfs DONE
+            -- w-pt tfs RUNNING
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- log/mlp baselines RUNNING
+            -- no-pt tfs RUNNING
+            -- w-pt tfs TBD 
+
+-- running:
+    -- top-k panel
+        -- fine-tuning
+            -- w-pt tfs:
+                -- RUNNING sweeps; ETA sat
+    -- ETF hvg panel
+        -- pre-training
+            -- TBD
+        -- fine-tuning
+            -- baselines:
+                -- RUNNING emlp finals
+            -- no-pt tfs:
+                -- RUNNING finals
+            -- w-pt tfs:
+    -- DONE lvl1 trivial baselines
+    -- lvl3
+        -- PENDING set check on gh200 for 1/16/64/256 cells
+        -- PENDING timing check, length check (both tf and mlp?)
+    -- RUNNING all lvl1; ETA sat
+    -- PENDING RTF hvg panel
+
+-- notes:
+    -- lvl3
+        -- dose:
+            -- 0.05uM reference -> 0.5uM targets
+            -- 0.5uM reference -> 0.05uM targets
+            -- 0.5uM reference -> 5uM targets
+            -- 0.5 is used as a reference twice to avoid any ref -> tar that is not nearest dose
+                -- also 0.5uM -> 0.05uM = .176 vs 5uM -> 0.05uM = 0.064 on ridge
+        -- batch size:
+            -- lvl1 and lvl2 across pb and sc both used 100 samples per step
+            -- however, single cells cannot run at 100 sets (25k cells) per step if we use set size of 256
+            -- recommended at 16 sets per step for every arm; however still want to sweep this i think? with fixed cells per step?
+            -- for reference:
+                -- batch size = sets per step (# reference wells aka drugs)
+                    -- 1 set = NCI at one drug at one dose, with rows in a set = each training example
+                    -- more sets = smoother gradient, fewer steps per pass
+                    -- fewer sets = noisier but cheaper steps
+                    -- since sweep tunes lr, batch size changes result only a little
+                -- set size = sc only, # reference cells from that well per drug (pb = 1)
+                    -- controls how noisy model's view of the drug is during training
+                    -- state found from diff model that 256 is better than 1
+                    -- i think it would still be useful to do a small sweep on this
+                    -- for reference, pb uses pools of 3883 cells 
+                -- cells per step = batch size x set size
+        -- run length and validation checkpts
+            -- currently: run each trial for 20k steps, validate every 1k steps for tfs and 500 for mlps
+            -- may need to lower validation timing
+                -- mlps reach best within first hundreds of steps
+                -- tfs warm up for 1k steps
+            -- need length check or early stopping (but lvl1 and lvl2 use best validation checkpts)
+
+-- next:
+    -- lvl1
+    -- set control test?
+
+-- on hold:
+    -- label efficiency curves
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+    -- lvl2 moa 5-fold split to combat plate shortcut
+    -- zero or one-shot unseen target cl on lvl3
+    -- input_scale if needed on mlp

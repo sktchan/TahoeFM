@@ -1017,3 +1017,29 @@
     -- T1: honestly not sure if we need
     -- LDA probe: much later issue
     -- paired boostrapping
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 10 2026 ###
+
+-- running:
+    -- lvl3
+        -- PENDING length check (both tf and mlp?)
+    -- DONE mlps and logreg w/ same # parameters as tfs
+        -- MLPs do better when same params as tf; suggesting prev. ones were undertrained
+
+-- next:
+    -- MoA probe on lvl2?
+    -- label efficiency curves
+    -- input_scale if needed on mlp
+
+-- notes:
+    -- 
+
+-- on hold:
+    -- 5 fold where each compound is tested once in lvl3
+    -- ablations
+        -- one arm scaled up architecture
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping

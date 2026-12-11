@@ -159,7 +159,7 @@ function train_regressor!(model, opt, t::Lvl3Task, U::Lvl3Units, sets, ys, sp, c
         @printf("step %d (epoch %.2f) train %.4f val loss %.4f mse %.5f per-gene r %.4f | %.0f s\n", step, ep, mean(losses), vl, vm, vr, time() - t0); flush(stdout)
         log_wandb(cfg, Dict("step" => step, "epoch" => ep, "train_loss" => mean(losses), "val_loss" => vl, "val_mse" => vm, "val_r" => vr, "best_val_loss" => min(best.loss, vl)))
         losses = Float64[]
-        vl < best.loss && (best = (loss = vl, step = step); best_state = Flux.state(cpu(model)))
+        vl < best.loss && (best = (loss = vl, step = step); best_state = deepcopy(Flux.state(cpu(model))))
     end
     wall = time() - t0
     tcells = Int(get(cfg, "lvl3_test_cells", 0))   # 0 = every cell (smoke tests only cap it)

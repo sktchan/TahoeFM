@@ -72,7 +72,7 @@ function train_classifier!(model, opt, grad, data, cfg::Dict, C::Int; lr_scale! 
         log_wandb(cfg, Dict("step" => step, "epoch" => ep, "train_loss" => mean(losses), "val_loss" => vl, "val_acc" => va, "best_val_acc" => max(best.acc, va)))
         losses = Float64[]
         if va > best.acc || (va == best.acc && vl < best.loss)
-            best = (acc = va, loss = vl, step = step); best_state = Flux.state(cpu(model))
+            best = (acc = va, loss = vl, step = step); best_state = deepcopy(Flux.state(cpu(model)))
         end
     end
     wall = time() - t0
