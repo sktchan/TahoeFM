@@ -9,6 +9,8 @@ dry = lowercase(pop!(fixed, "dry", "false")) == "true"
 project = pop!(fixed, "project", "tahoe-$(get(fixed, "dataset", "pb"))-$(endswith(name, "_lvl3") ? "lvl3" : "lvl2")-sweeps")
 # trial length: sweep_steps=<n>; default = the LincsFM protocol (lvl1 10k, else 40k), TBD on Tahoe by the sweep-length check
 steps = pop!(fixed, "sweep_steps", "")
+# validation interval: eval_every=<n>; default ft 1000, bl 500 (lvl1 1000), pt as its template
+every = pop!(fixed, "eval_every", "")
 
 stage, arm = String.(split(name, '_'; limit=2))
 level = stage == "pt" ? "" : String(split(arm, '_')[end])
@@ -33,7 +35,7 @@ lr = TahoeFM.read_toml(joinpath(TahoeFM.PKG_DIR, config))["lr"]
 # single-cell sweeps get an sc_ prefix (lvl3: sc<set size>_) on the wandb name and yaml file, so they do not overwrite the pseudobulk yaml of the same arm
 tag = get(fixed, "dataset", "pb") == "sc" ? (level == "lvl3" ? "sc$(get(fixed, "lvl3_set_size", TahoeFM.DEFAULTS["lvl3_set_size"]))_" : "sc_") : ""
 vals = Dict("NAME" => tag * name, "CONFIG" => config, "PROJECT" => project, "LEVEL" => level,
-            "MAX_STEPS" => isempty(steps) ? (level == "lvl1" ? "10000" : level == "lvl3" ? "20000" : "40000") : steps, "EVAL_EVERY" => level == "lvl1" ? "1000" : "500",
+            "MAX_STEPS" => isempty(steps) ? (level == "lvl1" ? "10000" : level == "lvl3" ? "20000" : "40000") : steps, "EVAL_EVERY" => !isempty(every) ? every : (stage == "ft" || level == "lvl1") ? "1000" : "500",
             # lvl3 trials are ranked by the lowest validation loss (MSE on per-gene z), lvl1 / lvl2 by the best validation accuracy
             "METRIC" => level == "lvl3" ? "best_val_loss" : "best_val_acc", "GOAL" => level == "lvl3" ? "minimize" : "maximize",
             "LR_GRID" => @sprintf("[%.3g, %.3g, %.3g]", lr / 3, lr, lr * 3),

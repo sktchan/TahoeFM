@@ -1043,3 +1043,108 @@
     -- T1: honestly not sure if we need
     -- LDA probe: much later issue
     -- paired boostrapping
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 11 2026 ###
+
+-- running:
+    -- lvl3
+        -- learning curves:
+            -- DONE
+                -- both tf and mlps peak by step 1.6k then overfit
+        -- baselines:
+            -- RUNNING mlp sweeps (emlp_z, rmlp)
+        -- no-pt tfs:
+            -- RUNNING sweeps
+        -- w-pt tfs:
+            -- RUNNING sweeps
+    
+-- next:
+    -- MoA probe on lvl2?
+    -- label efficiency curves
+    -- input_scale if needed on mlp
+    -- one arm scaled up architecture?
+
+-- notes:
+    -- lvl3 issues:
+         -- weight decay in ID offsets
+            -- decay shrinks ID-only offsets; so high decay would lose ID part
+            -- FIXED: removed decay on offsets
+        -- initial input scale calculated from first 2k units instead of random on training data
+            -- issue bc it reads both validation and test inputs as well as train
+            -- FIXED: compute from training examples, like lvl1 and lvl2
+    -- lvl2 param-matched mlps vs tfs:
+        -- smaller mlps did better than the original, larger mlps
+        -- mostly due to tuning; 
+            -- sweeps were shorter than the final runs
+            -- smaller networks are slow learners
+        -- although the effect is small (~ 1-3%) so it's probably fine
+
+-- on hold:
+    -- 5 fold where each compound is tested once in lvl3
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 12 2026 ###
+
+-- running:
+    -- lvl3
+        -- learning curves:
+            -- DONE
+                -- both tf and mlps peak by step 1.6k then overfit
+        -- baselines:
+            -- DONE finals; emlp and ridge hvg > all 
+        -- no-pt tfs:
+            -- DONE finals
+        -- w-pt tfs:
+            -- DONE finals; mlm etf top-k > all but not better than emlp
+    
+-- next:
+    -- redo lvl2 mlp since param matched > current ones
+    -- MoA probe on lvl2?
+    -- label efficiency curves
+    -- input_scale if needed on mlp
+    -- one arm scaled up architecture?
+
+-- notes:
+    -- lvl3 ceiling is .651; highest we got is emlp=.237
+
+-- on hold:
+    -- 5 fold where each compound is tested once in lvl3
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 13 2026 ###
+
+-- running:
+    -- lvl3
+        -- baselines tfs:
+            -- RUNNING sweeps (redo)
+        -- no-pt tfs:
+            -- RUNNING finals (redo)
+        -- w-pt tfs:
+            -- RUNNING sweep for lrecon rtf
+            -- RUNNING finals (redo)
+    
+-- next:
+    -- redo lvl2 mlp since param matched > current ones?
+    -- MoA probe on lvl2?
+    -- label efficiency curves
+    -- input_scale if needed on mlp
+    -- one arm scaled up architecture?
+
+-- notes:
+    -- 
+
+-- on hold:
+    -- 5 fold where each compound is tested once in lvl3
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping

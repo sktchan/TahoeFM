@@ -78,7 +78,7 @@ function train_classifier!(model, opt, grad, data, cfg::Dict, C::Int; lr_scale! 
     wall = time() - t0
     _, acc_final, p_final, e_final = evaluate_classifier(model, Xte, yte, C, bs; full=true, groups)
     x_final = map(s -> evaluate_classifier(model, s[1], s[2], C, bs)[3], extra)
-    final_state = Flux.state(cpu(model))
+    final_state = deepcopy(Flux.state(cpu(model)))
     final_val = (acc = curve[end].val_acc, loss = curve[end].val_loss, step = step)   # the last eval is at step max_steps
     sel == "final" && (best = final_val; best_state = final_state)
     Flux.loadmodel!(model, best_state)

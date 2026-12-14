@@ -1,5 +1,8 @@
 # lvl3 finetune / MLP baselines: Regressor / MLPRegressor on reference sets (pseudobulks or cells), MSE on per-gene z, best checkpoint by validation loss; scores in eval/lvl3.jl
 
+# the (target, plate) offsets hold the ID-only fit: no weight decay on them
+lvl3_no_decay!(opt) = (Optimisers.adjust!(opt.out_ids; lambda = 0.0); opt)
+
 lvl3_load(cfg::Dict) = lvl3_task(cfg["lvl3_path"]; data_path = cfg["data_path"], out_panel = get(cfg, "lvl3_out_panel", "hvg"))
 
 # reference sets: examples whose wells read the same reference columns share one input; src = columns of each set, ex = set of each example, exs = examples of each set
@@ -91,16 +94,17 @@ set_encode(m, x, A, micro::Integer) = micro <= 0 || micro >= size(A, 1) ? unit_e
     sum(unit_encode(m, chunk_units(x, c)) * A[c, :] for c in unit_chunks(x, size(A, 1), micro))
 
 # MSE gradient; micro > 0 runs the encoder on micro units at a time: set encodings first without gradient, then each chunk's encoder gradient from the loss
-# gradient of the set encodings (exact without dropout; with dropout the two passes draw different masks)
-function _lvl3_grad(model, b, micro::Integer)
+# gradient of the set encodings; the two passes share dropout masks (each chunk seeded with seed + chunk index), so the gradient is exact with dropout too
+function _lvl3_grad(model, b, micro::Integer; seed::Integer = rand(UInt32))
     if micro <= 0 || micro >= size(b.A, 1)
         r = Flux.withgradient(m -> Flux.mse(m(b.x, b.A, b.set, b.target, b.plate), b.y), model); return r.val, r.grad[1]
     end
-    H = set_encode(model, b.x, b.A, micro)
+    cs = unit_chunks(b.x, size(b.A, 1), micro); H = nothing
+    for (i, c) in enumerate(cs); seed_all!(Int(seed) + i); h = unit_encode(model, chunk_units(b.x, c)) * b.A[c, :]; H = isnothing(H) ? h : H + h; end
     r = Flux.withgradient((m, h) -> Flux.mse(set_head(m, NNlib.gather(h, b.set), b.target, b.plate), b.y), model, H)
     g = r.grad[1]; gh = r.grad[2]
-    for c in unit_chunks(b.x, size(b.A, 1), micro)
-        xc = chunk_units(b.x, c); Ac = b.A[c, :]
+    for (i, c) in enumerate(cs)
+        xc = chunk_units(b.x, c); Ac = b.A[c, :]; seed_all!(Int(seed) + i)
         g = Flux.Zygote.accum(g, Flux.gradient(m -> sum((unit_encode(m, xc) * Ac) .* gh), model)[1])
     end
     return r.val, g
@@ -145,11 +149,11 @@ function train_regressor!(model, opt, t::Lvl3Task, U::Lvl3Units, sets, ys, sp, c
     eval_every = Int(get(cfg, "eval_every", 1000)); vcells = Int(get(cfg, "lvl3_val_cells", 1000))
     ev = cond_exs(t, sp.val); et = cond_exs(t, sp.test); Yv = t.Y[:, ev]
     pred(exs, nc) = lvl3_predict(model, t, U, sets, ys, exs; n, ncell = nc, micro = Int(get(cfg, "eval_bs", 256)))
-    rng = MersenneTwister(cfg["seed"]); Flux.trainmode!(model)
+    rng = MersenneTwister(cfg["seed"]); drng = MersenneTwister(cfg["seed"] + 1); Flux.trainmode!(model)   # drng: dropout seeds of micro-batched steps (own stream)
     curve = NamedTuple[]; best = (loss = Inf, step = 0); best_state = nothing; step = 0; losses = Float64[]; t0 = time()
     while step < total
         b = lvl3_batch(U, trs[rand(rng, 1:length(trs), S)], trex, t, ys, rng, n)
-        l, g = _lvl3_grad(model, dev_batch(b), micro)
+        l, g = _lvl3_grad(model, dev_batch(b), micro; seed = rand(drng, UInt32))
         Flux.update!(opt, model, g); push!(losses, l); step += 1
         wu > 0 && step < wu && lr_scale!((step + 1) / wu)
         (step % eval_every == 0 || step == total) || continue
@@ -163,7 +167,7 @@ function train_regressor!(model, opt, t::Lvl3Task, U::Lvl3Units, sets, ys, sp, c
     end
     wall = time() - t0
     tcells = Int(get(cfg, "lvl3_test_cells", 0))   # 0 = every cell (smoke tests only cap it)
-    p_final = pred(et, tcells); final_state = Flux.state(cpu(model))
+    p_final = pred(et, tcells); final_state = deepcopy(Flux.state(cpu(model)))
     Flux.loadmodel!(model, best_state); p_best = pred(et, tcells)
     return (curve = curve, steps = step, wall = wall, best = best, final_state = final_state, best_state = best_state, p_final = p_final, p_best = p_best,
             sets_per_step = S, set_size = n)
@@ -206,7 +210,8 @@ function finetune_lvl3(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
         enc = Encoder(input; n_genes = length(d.full.medians), n_ranks = Int(get(cfg, "top_k", 1024)), embed_dim = cfg["embed_dim"], hidden_dim = cfg["hidden_dim"],
                       n_heads = cfg["n_heads"], n_layers = cfg["n_layers"], drop_prob = drop, norm = cfg["norm"])
         if get(cfg, "init", "default") != "default"
-            v = real_values(unit_input(U, reduce(vcat, U.set_units)[1:min(end, 2000)]))
+            # input scale from up to 2000 random units of the sets with training examples (as lvl1 / lvl2: training samples)
+            us = unique(reduce(vcat, U.set_units[unique(sets.ex[sp.train])])); v = real_values(unit_input(U, length(us) > 2000 ? sample(MersenneTwister(seed), us, 2000; replace = false) : us))
             pex["x_mean"], pex["x_sd"] = Float64(mean(v)), Float64(std(v)); init_encoder!(enc, Symbol(cfg["init"]); seed, x_mean = pex["x_mean"], x_sd = pex["x_sd"])
         end
     elseif mode in ("pretrained", "random")
@@ -219,7 +224,7 @@ function finetune_lvl3(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
     end
     ys = lvl3_ystats(t, sp.train)
     model = to_device(lvl3_init_ids!(Regressor(enc, length(t.targets), length(t.plates), G; hidden_dim = Int(get(cfg, "head_dim", cfg["hidden_dim"])), drop_prob = drop), t, sp.train, ys))
-    opt = Flux.setup(Optimisers.AdamW(lr, (0.9, 0.999), Float64(get(cfg, "weight_decay", 0.0))), model)
+    opt = lvl3_no_decay!(Flux.setup(Optimisers.AdamW(lr, (0.9, 0.999), Float64(get(cfg, "weight_decay", 0.0))), model))
     lr_scale!(x) = Optimisers.adjust!(opt, lr * x)
     name = get(cfg, "run_name", (obj_name == "none" ? "$(mode)_$(cfg["input"])" : "$(mode)_$(obj_name)_$(cfg["input"])") * "_lvl3_$(lvl3_arm(cfg))")
     dir = run_dir(cfg, "finetune", name); cfg = merge(cfg, Dict("wandb_name" => "$(name)_s$(seed)_split$(t.seeds[s])"))
@@ -248,7 +253,7 @@ function baseline_lvl3(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
     ys = lvl3_ystats(t, sp.train)
     model = to_device(lvl3_init_ids!(MLPRegressor(length(d.full.medians), length(t.targets), length(t.plates), G; hidden_dim = Int(get(cfg, "mlp_hidden_dim", 1024)),
                                                   n_layers = Int(get(cfg, "n_layers", 2)), drop_prob = drop), t, sp.train, ys))
-    opt = Flux.setup(Optimisers.AdamW(lr, (0.9, 0.999), wd), model)
+    opt = lvl3_no_decay!(Flux.setup(Optimisers.AdamW(lr, (0.9, 0.999), wd), model))
     name = get(cfg, "run_name", "$(model_name)$(model_name == "emlp" && _flag(get(cfg, "standardize", false)) ? "_z" : "")_lvl3_$(lvl3_arm(cfg))")
     dir = run_dir(cfg, "baseline", name); cfg = merge(cfg, Dict("wandb_name" => "$(name)_s$(seed)_split$(t.seeds[s])", "job_type" => "baseline"))
     @printf("baseline %s | %s, split %s | MLP %d params | lr %.3g | dir %s\n", name, t.name, t.seeds[s], length(Flux.destructure(model)[1]), lr, dir)

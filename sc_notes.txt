@@ -999,3 +999,252 @@
     -- lvl2 moa 5-fold split to combat plate shortcut
     -- zero or one-shot unseen target cl on lvl3
     -- input_scale if needed on mlp
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 11 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training DONE
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE
+            -- no-pt tfs DONE
+            -- w-pt tfs RUNNING
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- log/mlp baselines RUNNING
+            -- no-pt tfs RUNNING
+            -- w-pt tfs TBD 
+
+-- running:
+    -- lvl1
+        -- DONE logreg, mlps, and no-pt tfs
+        -- idt w-pt tfs is necessary for lvl1
+    -- lvl2
+        -- top-k panel
+            -- fine-tuning
+                -- w-pt tfs:
+                    -- RUNNING sweeps; ETA sat
+                    -- RUNNING lr etf finals
+        -- ETF hvg panel
+            -- pre-training
+                -- TBD?
+            -- fine-tuning
+                -- baselines:
+                    -- DONE finals; 
+                -- no-pt tfs:
+                    -- DONE finals; 
+                        -- emlp > elog > etf per-cell
+                            -- test cell classified on its own, acc is % of cells whose drug is pred. correctly (nosiy)
+                        -- elog > emlp > etf per pseudobulk
+                            -- test on pseudobulked groups of cells (up to 50)
+                        -- elog better thean emlp in pseuodbulk could be bc:
+                            -- models are picked on per-cell validation not per-pseudobulk
+                            -- pooling rewards evidance that agrees across cells?
+                                -- aka logreg works well, mlp per-cell gains are uneven
+                            -- for lvl2, per-cell acc is reported for cell-level classification
+                            -- for lvl3, we will have pooled scoring so its fine
+                            -- so can keep the lvl2 sc per-pseudobulk results as a supplement
+                            -- although should check w/ seb...
+                -- w-pt tfs:
+        -- RTF hvg panel
+            -- TBD
+    -- lvl3
+        -- top-k panel
+            -- PENDING set check on gh200 for 1/16/64/256 cells
+            -- learning curves:
+                -- RUNNING mlp (emlp_z, rmlp)
+                -- RUNNING no-pt rtf, etf
+                -- RUNNING w-pt erecon rtf
+        -- hvg panels
+            -- TBD
+
+-- notes:
+    -- lvl3 issues:
+        -- weight decay in ID offsets
+            -- decay shrinks ID-only offsets; so high decay would lose ID part
+            -- FIXED: removed decay on offsets
+        -- dropout in chunked gradient
+            -- issue in set sizes 64 and 256 only
+            -- this is only an issue in lvl3 since here a set's encoding is averaged over cells in different chunks
+            -- FIXED: same dropout masks in both passes
+        -- initial input scale calculated from first 2k units instead of random on training data
+            -- issue bc it reads the cells of only one well
+            -- FIXED: compute from training examples, like lvl1 and lvl2
+
+-- next:
+    -- label efficiency curves
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+    -- set control test?
+        -- splits rank vs expression gap into which genes are chosen, order, and values:
+            -- e-top = expression values of each sample's top k genes
+                -- DONE; elog/emlp top-k baselines
+            -- s-top = which genes are in top-k (0/1 set; no orders, no values)
+                -- each feature is just 1 if the gene is in the cell's top-1024 and 0 otherwise
+                    -- if that scores about the same as rank and expression, then on cells the signal is mostly which genes are detected
+                    -- thus two encodings tie because neither adds much on top
+                -- MAYBE; (would also only be elog/emlp)
+        -- technically since both etf and rtf have no gene-set confound by design (both do top-k in the same way now)
+            -- s-top would only tell us how much of rank info is just which genes are in set
+            -- could also be done on pseudobulk baselines to match?
+
+-- on hold:
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- lvl2 moa 5-fold split to combat plate shortcut
+    -- zero or one-shot unseen target cl on lvl3
+    -- input_scale if needed on mlp
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 12 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training DONE
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE
+            -- no-pt tfs DONE
+            -- w-pt tfs RUNNING
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- log/mlp baselines DONE
+            -- no-pt tfs DONE
+            -- w-pt tfs TBD 
+
+-- running:
+    -- lvl2
+        -- top-k panel
+            -- fine-tuning
+                -- w-pt tfs:
+                    -- RUNNING finals; ETA td-mon
+        -- ETF hvg panel
+            -- pre-training
+                -- TBD
+            -- fine-tuning
+                -- w-pt tfs:
+        -- RTF hvg panel
+            -- TBD
+    -- lvl3
+        -- top-k panel
+            -- RUNNING set check on gh200 for 1/16/64/256 cells
+                -- on emlp_z and w-pt erecon rtf, at 40k steps
+                -- 40k steps because learning curves should have been done for a bit longer
+            -- learning curves:
+                -- DONE; needs ~20k steps
+                -- w-pt rtf and etf never learned tho
+        -- hvg panels
+            -- TBD
+
+-- notes:
+    -- lvl2 pb and sc have diff # epochs, same batch_size
+        -- potentially lvl2 sc is undertrained, slight chance pb is too
+        -- NEED TO LOOK INTO
+    -- for sweeps, lvl2 is 100k for sc, 150k for baselines pb and 50k for baselines tf
+        -- noted if sweeps need to be extended by if the trials peak in the last 10% of steps
+        -- which occurs in mostly sc, some of pb baselines
+    -- since sc uses diff type of batch size, should i be normalizing length by epoch instead...?
+    -- since length checks were run on defalt lrs...
+
+-- next:
+    -- label efficiency curves
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+
+-- on hold:
+    -- set control test
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- lvl2 moa 5-fold split to combat plate shortcut
+    -- zero or one-shot unseen target cl on lvl3
+    -- input_scale if needed on mlp
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 13 2026 ###
+
+-- overview:
+    -- top-k panel
+        -- pre-training DONE
+        -- fine-tuning 
+            -- trivial baselines DONE
+            -- log/mlp baselines DONE
+            -- no-pt tfs DONE
+            -- w-pt tfs DONE
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- log/mlp baselines DONE
+            -- no-pt tfs DONE
+            -- w-pt tfs TBD 
+
+-- running:
+    -- lvl2
+        -- top-k panel
+            -- fine-tuning
+                -- w-pt tfs:
+                    -- DONE; erecon RTF > btu still not more than rmlp
+        -- ETF hvg panel
+            -- pre-training
+                -- TBD
+            -- fine-tuning
+                -- w-pt tfs:
+        -- RTF hvg panel
+            -- TBD
+    -- lvl3
+        -- top-k panel
+            -- DONE set check on gh200 for 1/16/64/256 cells
+                -- set size 16 is best!
+                -- both peak at around 20k steps, so 20k is fine
+            -- baselines tfs:
+                -- RUNNING sweeps
+            -- no-pt tfs:
+                -- RUNNING sweeps
+            -- w-pt tfs:
+                -- RUNNING sweeps
+        -- hvg panels
+            -- TBD
+
+-- notes:
+    -- lvl2 pb and sc have diff # epochs, same batch_size
+        -- potentially lvl2 sc is undertrained, slight chance pb is too
+        -- DONE check; all done running tbh
+    -- for sweeps, lvl2 is 100k for sc, 150k for baselines pb and 50k for baselines tf
+        -- noted if sweeps need to be extended by if the trials peak in the last 10% of steps
+        -- which occurs in mostly sc, some of pb baselines
+        -- DONE check; longer sweeps would not have made a difference
+    -- since sc uses diff type of batch size, should i be normalizing length by epoch instead...?
+        -- since length checks were run on defalt lrs...
+        -- NO diff # training examples
+    -- mayeb doubel check the above later
+
+-- next:
+    -- label efficiency curves
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+
+-- on hold:
+    -- set control test
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- lvl2 moa 5-fold split to combat plate shortcut
+    -- zero or one-shot unseen target cl on lvl3
+    -- input_scale if needed on mlp

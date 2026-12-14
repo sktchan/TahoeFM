@@ -30,10 +30,10 @@ end
 Flux.@layer MLPRegressor
 
 function MLPRegressor(n_in::Int, n_targets::Int, n_plates::Int, n_out::Int; hidden_dim::Int = 1024, n_layers::Int = 2, drop_prob::Float64 = 0.1)
-    body = Any[]
+    body = Any[]   # n_layers = 1: identity body (an empty Chain returns nothing under Zygote)
     for _ in 2:n_layers; push!(body, Flux.Dense(hidden_dim => hidden_dim, relu), Flux.Dropout(drop_prob)); end
     return MLPRegressor(Flux.Chain(Flux.Dense(n_in => hidden_dim, relu), Flux.Dropout(drop_prob)), Flux.Embedding(n_targets => hidden_dim), Flux.Embedding(n_plates => hidden_dim),
-                        Flux.Chain(body...), Flux.Dense(hidden_dim => n_out), Flux.Embedding(zeros(Float32, n_out, n_targets * n_plates)), n_targets)
+                        isempty(body) ? identity : Flux.Chain(body...), Flux.Dense(hidden_dim => n_out), Flux.Embedding(zeros(Float32, n_out, n_targets * n_plates)), n_targets)
 end
 
 # the forward pass in two parts so each reference set is encoded once: unit encodings (D x units), then the head on set encodings (columns picked per example)
