@@ -1148,3 +1148,98 @@
     -- T1: honestly not sure if we need
     -- LDA probe: much later issue
     -- paired boostrapping
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 14 2026 ###
+
+-- running:
+    -- lvl3
+
+-- next:
+    -- redo lvl2 mlp since param matched > current ones?
+    -- MoA probe on lvl2?
+    -- label efficiency curves
+    -- input_scale if needed on mlp
+    -- one arm scaled up architecture?
+
+-- notes:
+    -- re: gene set
+        -- lvl2 need: rlog hvg, rmlp hvg
+        -- lvl3 need: rlog hvg, emlp hvg, rmlp hvg
+    -- as per seb meeting:
+        -- check what we r z scoring
+            -- pb uses cp10k not log1p cpm; thus on the cp10k scale most values sit where log1p are linear
+            -- on ridge: the log scale gives more weight to low-count genes, and their replicate agreement is noisier.
+        -- so actually, will need to redo all of pb... maybe...
+
+-- on hold:
+    -- 5 fold where each compound is tested once in lvl3
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 15 2026 ###
+
+-- running:
+    -- lvl2 gene set:
+        -- rlog hvg
+            -- DONE sweeps, RUNNING finals (CPU)
+        -- rmlp hvg
+            -- PENDING sweeps
+
+
+-- next:
+    -- redo lvl2 mlp since param matched > current ones?
+    -- MoA probe on lvl2?
+    -- label efficiency curves
+    -- input_scale if needed on mlp
+    -- one arm scaled up architecture?
+
+-- notes:
+    -- re: gene set
+        -- lvl2 need: rlog hvg, rmlp hvg
+        -- lvl3 need: rlog hvg, emlp hvg, rmlp hvg
+    -- as per seb meeting:
+        -- check what we r z scoring
+            -- pb uses cp10k not log1p cpm; thus on the cp10k scale most values sit where log1p are linear
+            -- on ridge: the log scale gives more weight to low-count genes, and their replicate agreement is noisier.
+        -- so actually, will need to redo all of pb... maybe...
+
+-- on hold:
+    -- 5 fold where each compound is tested once in lvl3
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 16 2026 ###
+
+-- running:
+    -- RUNNING rlog hvg sweep
+
+-- next:
+    -- redo lvl2 mlp since param matched > current ones?
+    -- MoA probe on lvl2?
+    -- label efficiency curves
+    -- input_scale if needed on mlp
+    -- one arm scaled up architecture?
+
+-- notes:
+    -- re: gene set
+        -- lvl2 need: rmlp hvg
+        -- lvl3 need: rlog hvg, emlp hvg, rmlp hvg, rtf hvgs?
+    -- as per seb meeting:
+        -- check what we r z scoring
+            -- pb uses cp10k not log1p cpm; thus on the cp10k scale most values sit where log1p are linear
+            -- on ridge: the log scale gives more weight to low-count genes, and their replicate agreement is noisier.
+        -- so actually, will need to redo all of pb... maybe...
+
+-- on hold:
+    -- 5 fold where each compound is tested once in lvl3
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
