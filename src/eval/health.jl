@@ -1,195 +1,337 @@
 # health checks of a pretrained encoder against its init checkpoint: activation spread, variance shares, weight change, pretext vs trivial, lrecon target lookups
 
-# lrecon: a gene-id lookup of the target below this fraction of trivial = target_shortcut (the gene id of a hidden token is visible; its slot is
+# lrecon: a gene-id lookup of the target below this fraction of trivial = target_shortcut (the gene id of a hidden token
+# is visible; its slot is
 # not: the slot lookup is reported only, it measures how much of the target is the hidden rank)
 const LOOKUP_MAX = 0.95
 
 # flat Float64 vector of all trainable arrays
-_flat(m) = (l = [vec(Float64.(Array(x))) for x in Flux.trainables(m)]; isempty(l) ? Float64[] : reduce(vcat, l))
+function _flat(m)
+    arrays = [vec(Float64.(Array(x))) for x in Flux.trainables(m)]
+    return isempty(arrays) ? Float64[] : reduce(vcat, arrays)
+end
 _relchg(w, w0) = norm(w .- w0) / norm(w0)
-# rms change of the seed-independent init entries (equal in two inits of different seeds: LayerNorm, zero biases)
+# rms change of the seed-independent init entries (equal in b0 and br, two inits of different seeds: LayerNorm, zero biases)
 function _detchg(b, b0, br)
-    w, w0, wr = _flat(b), _flat(b0), _flat(br); k = w0 .== wr
-    return any(k) ? norm(w[k] .- w0[k]) / sqrt(count(k)) : NaN
+    w, w0, wr = _flat(b), _flat(b0), _flat(br)
+    same = w0 .== wr
+    return any(same) ? norm(w[same] .- w0[same]) / sqrt(count(same)) : NaN
 end
-_blocks(e::Encoder) = vcat([("value", e.value), ("gene", e.gene)], [("L$i", l) for (i, l) in enumerate(e.layers.layers)])
+# named weight blocks: value and gene embeddings, then each transformer layer
+_blocks(enc::Encoder) = vcat([("value", enc.value), ("gene", enc.gene)], [("L$i", layer) for (i, layer) in enumerate(enc.layers.layers)])
 
-# last-layer token-state stats streamed over batches: total / sample / gene / token x sample sums of squares (balanced two-way split for the panel),
-# plus the share of rank-position means (ranks by x / median, the old RTF position axis); topk: ids = token genes, the gene share then uses per-gene counts
+# last-layer token-state stats streamed over batches: total / sample / gene / token x sample sums of squares (balanced
+# two-way split for the panel),
+# plus the share of rank-position means (ranks by x / median, the old RTF position axis); topk: ids = token genes, the
+# gene share then uses per-gene counts
 # (unbalanced: genes appear in different numbers of samples, so the split is approximate) and ranks are the token slots
-function state_stats(enc::Encoder, Xin, R::AbstractMatrix{<:Integer}; bs::Int = 50, ids = nothing)
-    isnothing(pad_len(Xin)) || return state_stats_padded(enc, Xin, R; bs, ids)
-    m = eval_device(enc); D = embed_dim(enc); T, N = size(Xin); nG = isnothing(ids) ? T : n_genes(enc)
-    A = zeros(Float64, D, N); Pg = zeros(Float64, D, nG); cg = zeros(Float64, nG); Pr = zeros(Float64, D, T); s1 = zeros(Float64, D); s2 = zeros(Float64, D)
-    for s in 1:bs:N
-        b = s:min(s + bs - 1, N)
-        h = Float64.(Array(token_states(m, dev(Xin[:, b]))[end]))
-        A[:, b] .= dropdims(mean(h, dims=2), dims=2)
+function state_stats(enc::Encoder, Xin, ranks::AbstractMatrix{<:Integer}; bs::Int = 50, ids = nothing)
+    isnothing(pad_len(Xin)) || return state_stats_padded(enc, Xin, ranks; bs, ids)
+    model = eval_device(enc)
+    D = embed_dim(enc)
+    T, N = size(Xin)   # tokens x samples
+    n_gene_ids = isnothing(ids) ? T : n_genes(enc)
+    sample_means = zeros(Float64, D, N)        # mean over tokens, per sample
+    gene_sums = zeros(Float64, D, n_gene_ids)  # sum over samples, per gene
+    gene_counts = zeros(Float64, n_gene_ids)   # tokens per gene (topk)
+    rank_sums = zeros(Float64, D, T)           # sum over samples, per rank position
+    h_sum = zeros(Float64, D)
+    h_sq_sum = zeros(Float64, D)
+    for start in 1:bs:N
+        cols = start:min(start + bs - 1, N)
+        h = Float64.(Array(token_states(model, dev(Xin[:, cols]))[end]))
+        sample_means[:, cols] .= dropdims(mean(h, dims=2), dims=2)
         if isnothing(ids)
-            Pg .+= dropdims(sum(h, dims=3), dims=3)
+            gene_sums .+= dropdims(sum(h, dims=3), dims=3)
         else
-            for (jj, j) in enumerate(b); Pg[:, ids[:, j]] .+= h[:, :, jj]; cg[ids[:, j]] .+= 1; end
+            for (i, j) in enumerate(cols)
+                gene_sums[:, ids[:, j]] .+= h[:, :, i]
+                gene_counts[ids[:, j]] .+= 1
+            end
         end
-        for (jj, j) in enumerate(b); Pr[:, R[:, j]] .+= h[:, :, jj]; end
-        s1 .+= vec(sum(h, dims=(2, 3))); s2 .+= vec(sum(h .^ 2, dims=(2, 3)))
+        for (i, j) in enumerate(cols)
+            rank_sums[:, ranks[:, j]] .+= h[:, :, i]
+        end
+        h_sum .+= vec(sum(h, dims=(2, 3)))
+        h_sq_sum .+= vec(sum(h .^ 2, dims=(2, 3)))
     end
-    mu = s1 ./ (N * T)
-    sst = s2 .- N * T .* mu .^ 2; ssa = T .* vec(sum((A .- mu) .^ 2, dims=2))
-    ssb = isnothing(ids) ? N .* vec(sum((Pg ./ N .- mu) .^ 2, dims=2)) : (k = cg .> 0; vec(sum(cg[k]' .* (Pg[:, k] ./ cg[k]' .- mu) .^ 2, dims=2)))
-    ssc = N .* vec(sum((Pr ./ N .- mu) .^ 2, dims=2)); ssr = sst .- ssa .- ssb
-    tot = sum(sst)
-    return (pool_sd = median(vec(std(A, dims=2))), tok_sd = median(sqrt.(max.(sst, 0) ./ (N * T - 1))), frac_sample = sum(ssa) / tot,
-            frac_gene = sum(ssb) / tot, frac_rank = sum(ssc) / tot, frac_tokxsmp = sum(ssr) / tot, var_tot = tot / (D * T * N),
-            var_tokxsmp = sum(ssr) / (D * T * N))
+    # sums of squares per dim around the grand mean mu: sample = T sum_n (mean_t h - mu)^2, gene / rank = N sum_t (mean_n h - mu)^2
+    mu = h_sum ./ (N * T)
+    ss_total = h_sq_sum .- N * T .* mu .^ 2
+    ss_sample = T .* vec(sum((sample_means .- mu) .^ 2, dims=2))
+    ss_gene = if isnothing(ids)
+        N .* vec(sum((gene_sums ./ N .- mu) .^ 2, dims=2))
+    else
+        seen = gene_counts .> 0
+        vec(sum(gene_counts[seen]' .* (gene_sums[:, seen] ./ gene_counts[seen]' .- mu) .^ 2, dims=2))
+    end
+    ss_rank = N .* vec(sum((rank_sums ./ N .- mu) .^ 2, dims=2))
+    ss_resid = ss_total .- ss_sample .- ss_gene
+    ss_all = sum(ss_total)
+    return (pool_sd = median(vec(std(sample_means, dims=2))), tok_sd = median(sqrt.(max.(ss_total, 0) ./ (N * T - 1))),
+            frac_sample = sum(ss_sample) / ss_all, frac_gene = sum(ss_gene) / ss_all, frac_rank = sum(ss_rank) / ss_all,
+            frac_tokxsmp = sum(ss_resid) / ss_all, var_tot = ss_all / (D * T * N), var_tokxsmp = sum(ss_resid) / (D * T * N))
 end
 
-# the same decomposition over the real tokens of padded inputs (single cells): per-sample, per-gene and per-slot means weighted by their real-token counts
-function state_stats_padded(enc::Encoder, Xin, R::AbstractMatrix{<:Integer}; bs::Int = 50, ids = nothing)
-    m = eval_device(enc); D = embed_dim(enc); T, N = size(Xin); nG = n_genes(enc); len = Xin.len
-    A = zeros(Float64, D, N); Pg = zeros(Float64, D, nG); cg = zeros(Float64, nG); Pr = zeros(Float64, D, T); cr = zeros(Float64, T); s1 = zeros(Float64, D); s2 = zeros(Float64, D)
-    for s in 1:bs:N
-        b = s:min(s + bs - 1, N)
-        h = Float64.(Array(token_states(m, dev(Xin[:, b]))[end]))
-        for (jj, j) in enumerate(b)
-            L = Int(len[j]); hj = view(h, :, 1:L, jj)
-            A[:, j] .= vec(mean(hj, dims=2)); s1 .+= vec(sum(hj, dims=2)); s2 .+= vec(sum(hj .^ 2, dims=2))
-            for t in 1:L; Pg[:, ids[t, j]] .+= hj[:, t]; cg[ids[t, j]] += 1; Pr[:, R[t, j]] .+= hj[:, t]; cr[R[t, j]] += 1; end
+# the same decomposition over the real tokens of padded inputs (single cells): per-sample, per-gene and per-slot means
+# weighted by their real-token counts
+function state_stats_padded(enc::Encoder, Xin, ranks::AbstractMatrix{<:Integer}; bs::Int = 50, ids = nothing)
+    model = eval_device(enc)
+    D = embed_dim(enc)
+    T, N = size(Xin)
+    n_gene_ids = n_genes(enc)
+    lens = Xin.len
+    sample_means = zeros(Float64, D, N)
+    gene_sums = zeros(Float64, D, n_gene_ids)
+    gene_counts = zeros(Float64, n_gene_ids)
+    rank_sums = zeros(Float64, D, T)
+    rank_counts = zeros(Float64, T)
+    h_sum = zeros(Float64, D)
+    h_sq_sum = zeros(Float64, D)
+    for start in 1:bs:N
+        cols = start:min(start + bs - 1, N)
+        h = Float64.(Array(token_states(model, dev(Xin[:, cols]))[end]))
+        for (i, j) in enumerate(cols)
+            n_real = Int(lens[j])
+            h_j = view(h, :, 1:n_real, i)
+            sample_means[:, j] .= vec(mean(h_j, dims=2))
+            h_sum .+= vec(sum(h_j, dims=2))
+            h_sq_sum .+= vec(sum(h_j .^ 2, dims=2))
+            for slot in 1:n_real
+                gene_sums[:, ids[slot, j]] .+= h_j[:, slot]
+                gene_counts[ids[slot, j]] += 1
+                rank_sums[:, ranks[slot, j]] .+= h_j[:, slot]
+                rank_counts[ranks[slot, j]] += 1
+            end
         end
     end
-    n = sum(Float64, len); mu = s1 ./ n
-    sst = s2 .- n .* mu .^ 2; ssa = vec(sum(Float64.(len)' .* (A .- mu) .^ 2, dims=2))
-    wsum(P, c) = (k = c .> 0; vec(sum(c[k]' .* (P[:, k] ./ c[k]' .- mu) .^ 2, dims=2)))
-    ssb = wsum(Pg, cg); ssc = wsum(Pr, cr); ssr = sst .- ssa .- ssb; tot = sum(sst)
-    return (pool_sd = median(vec(std(A, dims=2))), tok_sd = median(sqrt.(max.(sst, 0) ./ (n - 1))), frac_sample = sum(ssa) / tot,
-            frac_gene = sum(ssb) / tot, frac_rank = sum(ssc) / tot, frac_tokxsmp = sum(ssr) / tot, var_tot = tot / (D * n), var_tokxsmp = sum(ssr) / (D * n))
+    total_real = sum(Float64, lens)
+    mu = h_sum ./ total_real
+    ss_total = h_sq_sum .- total_real .* mu .^ 2
+    ss_sample = vec(sum(Float64.(lens)' .* (sample_means .- mu) .^ 2, dims=2))
+    # count-weighted sum of squares of the group means (groups with no token left out)
+    function weighted_ss(sums, n_obs)
+        seen = n_obs .> 0
+        return vec(sum(n_obs[seen]' .* (sums[:, seen] ./ n_obs[seen]' .- mu) .^ 2, dims=2))
+    end
+    ss_gene = weighted_ss(gene_sums, gene_counts)
+    ss_rank = weighted_ss(rank_sums, rank_counts)
+    ss_resid = ss_total .- ss_sample .- ss_gene
+    ss_all = sum(ss_total)
+    return (pool_sd = median(vec(std(sample_means, dims=2))), tok_sd = median(sqrt.(max.(ss_total, 0) ./ (total_real - 1))),
+            frac_sample = sum(ss_sample) / ss_all, frac_gene = sum(ss_gene) / ss_all, frac_rank = sum(ss_rank) / ss_all,
+            frac_tokxsmp = sum(ss_resid) / ss_all, var_tot = ss_all / (D * total_real), var_tokxsmp = sum(ss_resid) / (D * total_real))
 end
 
-# lrecon: cosine loss of two no-context lookups of the teacher targets (trivial 1.0): the mean target per gene id and per token slot, fit on the first half
-# of the columns of Xin and scored on the second half (batches of 100 as pretraining); gc = gene centre for topk tokens (panel: nothing, slot = gene); tgt(enc, x) = the targets
-_cosd(a, b) = (s = 0.0; na = 0.0; nb = 0.0; @inbounds for i in eachindex(a, b); s += a[i] * b[i]; na += a[i]^2; nb += b[i]^2; end; s / (sqrt(na) * sqrt(nb) + 1e-6))
-function lrecon_lookups(enc::Encoder, Xin, gc; bs::Int = 100, tgt = (e, x) -> isnothing(gc) ? teacher_targets(e, x) : teacher_targets(e, x, gc))
-    m = eval_device(enc); N = size(Xin, 2); h = N ÷ 2; D = embed_dim(enc); T = size(Xin, 1); topk = Xin isa TopkInput
-    nG = topk ? n_genes(enc) : T
-    tg(c) = Array(tgt(m, dev(Xin[:, c])))
-    gid(c) = topk ? Int.(Xin.ids[:, c]) : repeat(1:T, 1, length(c))
-    nreal(c, j) = isnothing(pad_len(Xin)) ? T : Int(Xin.len[c[j]])   # padded inputs: real slots only
-    Sg = zeros(Float64, D, nG); cg = zeros(Int, nG); Ss = zeros(Float64, D, T)
-    for c in Iterators.partition(1:h, bs)
-        Y = tg(c); g = gid(c)
-        for j in axes(Y, 3), t in 1:nreal(c, j); Sg[:, g[t, j]] .+= view(Y, :, t, j); cg[g[t, j]] += 1; Ss[:, t] .+= view(Y, :, t, j); end
+# lrecon: cosine loss of two no-context lookups of the teacher targets (trivial 1.0): the mean target per gene id and
+# per token slot, fit on the first half
+# of the columns of Xin and scored on the second half (batches of 100 as pretraining); gene_centre for topk tokens
+# (panel: nothing, slot = gene); tgt(enc, x) = the targets
+# cosine similarity (1e-6 added to the norm product)
+function _cosd(a, b)
+    dot_ab = 0.0
+    sq_a = 0.0
+    sq_b = 0.0
+    @inbounds for i in eachindex(a, b)
+        dot_ab += a[i] * b[i]
+        sq_a += a[i]^2
+        sq_b += b[i]^2
     end
-    cs = zeros(Int, T); for c in Iterators.partition(1:h, bs), j in eachindex(c); cs[1:nreal(c, j)] .+= 1; end
-    Mg = Sg ./ max.(cg', 1); Ms = Ss ./ max.(cs', 1); lg = 0.0; ls = 0.0; n = 0
-    for c in Iterators.partition(h+1:N, bs)
-        Y = tg(c); g = gid(c)
-        for j in axes(Y, 3), t in 1:nreal(c, j)
-            y = view(Y, :, t, j); k = g[t, j]
-            lg += cg[k] > 0 ? 1 - _cosd(view(Mg, :, k), y) : 1.0; ls += 1 - _cosd(view(Ms, :, t), y); n += 1
+    return dot_ab / (sqrt(sq_a) * sqrt(sq_b) + 1e-6)
+end
+function lrecon_lookups(enc::Encoder, Xin, gene_centre;
+                        bs::Int = 100, tgt = (e, x) -> isnothing(gene_centre) ? teacher_targets(e, x) : teacher_targets(e, x, gene_centre))
+    model = eval_device(enc)
+    N = size(Xin, 2)
+    n_fit = N ÷ 2   # lookups fit on columns 1:n_fit, scored on the rest
+    D = embed_dim(enc)
+    T = size(Xin, 1)
+    topk = Xin isa TopkInput
+    n_gene_ids = topk ? n_genes(enc) : T
+    targets_of(cols) = Array(tgt(model, dev(Xin[:, cols])))
+    gene_ids_of(cols) = topk ? Int.(Xin.ids[:, cols]) : repeat(1:T, 1, length(cols))
+    n_real_of(cols, j) = isnothing(pad_len(Xin)) ? T : Int(Xin.len[cols[j]])   # padded inputs: real slots only
+    gene_sums = zeros(Float64, D, n_gene_ids)
+    gene_counts = zeros(Int, n_gene_ids)
+    slot_sums = zeros(Float64, D, T)
+    for cols in Iterators.partition(1:n_fit, bs)
+        batch_tgt = targets_of(cols)
+        gene_ids = gene_ids_of(cols)
+        for j in axes(batch_tgt, 3), slot in 1:n_real_of(cols, j)
+            gene_sums[:, gene_ids[slot, j]] .+= view(batch_tgt, :, slot, j)
+            gene_counts[gene_ids[slot, j]] += 1
+            slot_sums[:, slot] .+= view(batch_tgt, :, slot, j)
         end
     end
-    return (gene = lg / n, slot = ls / n)
+    slot_counts = zeros(Int, T)
+    for cols in Iterators.partition(1:n_fit, bs), j in eachindex(cols)
+        slot_counts[1:n_real_of(cols, j)] .+= 1
+    end
+    gene_means = gene_sums ./ max.(gene_counts', 1)
+    slot_means = slot_sums ./ max.(slot_counts', 1)
+    loss_gene = 0.0
+    loss_slot = 0.0
+    n_scored = 0
+    for cols in Iterators.partition(n_fit+1:N, bs)
+        batch_tgt = targets_of(cols)
+        gene_ids = gene_ids_of(cols)
+        for j in axes(batch_tgt, 3), slot in 1:n_real_of(cols, j)
+            target = view(batch_tgt, :, slot, j)
+            gene = gene_ids[slot, j]
+            loss_gene += gene_counts[gene] > 0 ? 1 - _cosd(view(gene_means, :, gene), target) : 1.0
+            loss_slot += 1 - _cosd(view(slot_means, :, slot), target)
+            n_scored += 1
+        end
+    end
+    return (gene = loss_gene / n_scored, slot = loss_slot / n_scored)
 end
 
 # pretext value and trivial of a checkpoint from the run's log.tsv: init = step 0, best = its saved step, else the last row
-function pretext_from_log(ck::AbstractString, ex::Dict)
-    lp = joinpath(dirname(ck), "log.tsv")
-    isfile(lp) || return NaN, NaN
-    rows = [split(l, '\t') for l in readlines(lp)]; h = rows[1]; rows = rows[2:end]
+function pretext_from_log(ckpt::AbstractString, extra::Dict)
+    log_path = joinpath(dirname(ckpt), "log.tsv")
+    isfile(log_path) || return NaN, NaN
+    rows = [split(line, '\t') for line in readlines(log_path)]
+    header = rows[1]
+    rows = rows[2:end]
     isempty(rows) && return NaN, NaN
-    col(k) = findfirst(==(k), h)
-    st = basename(ck) == "init" ? 0 : (basename(ck) == "best" ? get(ex, "step", -1) : -1)
-    r = st >= 0 ? something(findlast(x -> parse(Int, x[col("step")]) == st, rows), length(rows)) : length(rows)
-    return parse(Float64, rows[r][col("val")]), parse(Float64, rows[r][col("trivial")])
+    col(k) = findfirst(==(k), header)
+    target_step = basename(ckpt) == "init" ? 0 : (basename(ckpt) == "best" ? get(extra, "step", -1) : -1)
+    row = if target_step >= 0
+        something(findlast(x -> parse(Int, x[col("step")]) == target_step, rows), length(rows))
+    else
+        length(rows)
+    end
+    return parse(Float64, rows[row][col("val")]), parse(Float64, rows[row][col("trivial")])
 end
 
 function run_health(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
     t_start = time()
-    ck = String(rstrip(string(cfg["ckpt"]), '/')); name = string(get(cfg, "name", join(splitpath(ck)[end-2:end], "/")))
-    nh = get(cfg, "nh", 5000); bs = get(cfg, "probe_bs", 50)
-    icfg = merge(cfg, ckpt_input_cfg(ckpt_config(ck)))   # the checkpoint's token set
-    d = cfg_data(icfg, data)
-    vs = sort(shuffle(MersenneTwister(3), pretrain_split(d).val)[1:min(nh, length(pretrain_split(d).val))])
-    Xraw = raw_input(d, vs, icfg)
-    println("health subset: $(length(vs)) pretrain-val samples")
+    ckpt = String(rstrip(string(cfg["ckpt"]), '/'))
+    name = string(get(cfg, "name", join(splitpath(ckpt)[end-2:end], "/")))
+    n_health = get(cfg, "nh", 5000)
+    batch_size = get(cfg, "probe_bs", 50)
+    input_cfg = merge(cfg, ckpt_input_cfg(ckpt_config(ckpt)))   # the checkpoint's token set
+    tahoe = cfg_data(input_cfg, data)
+    val_samples = sort(shuffle(MersenneTwister(3), pretrain_split(tahoe).val)[1:min(n_health, length(pretrain_split(tahoe).val))])
+    X_raw = raw_input(tahoe, val_samples, input_cfg)
+    println("health subset: $(length(val_samples)) pretrain-val samples")
 
     # checkpoint, its run's init/ and an unrelated init (seed + 1) of the same arch and scheme
-    is_ref = basename(ck) == "init"
-    initdir = joinpath(dirname(ck), "init")
-    m, pcfg, ex = load_encoder(ck)
-    m0, _, _ = load_encoder(initdir)
-    seed = Int(pcfg["seed"])
-    mr, _, _ = load_encoder(initdir; random=true, init_seed=seed + 1)
-    mre, _, _ = load_encoder(initdir; random=true, init_seed=seed)
-    rebuild = maximum(abs.(_flat(mre) .- _flat(m0)))
+    is_ref = basename(ckpt) == "init"
+    init_dir = joinpath(dirname(ckpt), "init")
+    enc, pt_cfg, extra = load_encoder(ckpt)
+    enc_init, _, _ = load_encoder(init_dir)
+    seed = Int(pt_cfg["seed"])
+    enc_other, _, _ = load_encoder(init_dir; random=true, init_seed=seed + 1)
+    enc_rebuilt, _, _ = load_encoder(init_dir; random=true, init_seed=seed)
+    rebuild = maximum(abs.(_flat(enc_rebuilt) .- _flat(enc_init)))
     @printf("init rebuild from seed %d: max |diff| vs saved init %.3g\n", seed, rebuild)
-    input = parse_input(pcfg["input"])
-    Xin = model_input(input, Xraw, d, pcfg); R = token_ranks(Xraw, d); ids = token_genes(Xraw)
-    # lrecon topk: the checkpoint's saved gene centre, else one estimated with this encoder on train PBs (init checkpoints); slot norm: no centre
-    lr = pcfg["objective"] == "lrecon"; gc = nothing
-    if lr && icfg["tokens"] == "topk" && get(pcfg, "lrecon_topk_norm", "gene") == "gene"
-        gc = centre_from_extra(ex)
-        if isnothing(gc)
-            tr = pretrain_split(d).train; wc = sort(shuffle(MersenneTwister(4), tr)[1:min(LRECON_WARM, length(tr))])
-            gc = fresh_centre(m, model_input(input, raw_input(d, wc, icfg), d, pcfg))
+    input = parse_input(pt_cfg["input"])
+    Xin = model_input(input, X_raw, tahoe, pt_cfg)
+    ranks = token_ranks(X_raw, tahoe)
+    ids = token_genes(X_raw)
+    # lrecon topk: the checkpoint's saved gene centre, else one estimated with this encoder on train PBs (init
+    # checkpoints); slot norm: no centre
+    is_lrecon = pt_cfg["objective"] == "lrecon"
+    gene_centre = nothing
+    if is_lrecon && input_cfg["tokens"] == "topk" && get(pt_cfg, "lrecon_topk_norm", "gene") == "gene"
+        gene_centre = centre_from_extra(extra)
+        if isnothing(gene_centre)
+            train = pretrain_split(tahoe).train
+            warm_cols = sort(shuffle(MersenneTwister(4), train)[1:min(LRECON_WARM, length(train))])
+            gene_centre = fresh_centre(enc, model_input(input, raw_input(tahoe, warm_cols, input_cfg), tahoe, pt_cfg))
         end
     end
-    d = nothing; Xraw = nothing; GC.gc()
+    tahoe = nothing
+    X_raw = nothing
+    GC.gc()
 
-    B, B0, BR = _blocks(m), _blocks(m0), _blocks(mr)
-    chg = Dict(n => _relchg(_flat(b), _flat(b0)) for ((n, b), (_, b0)) in zip(B, B0))
-    ref = Dict(n => _relchg(_flat(b), _flat(b0)) for ((n, b), (_, b0)) in zip(BR, B0))
-    det = Dict(n => _detchg(b, b0, br) for ((n, b), (_, b0), (_, br)) in zip(B, B0, BR))
-    Ls = ["L$i" for i in 1:length(m.layers.layers)]; Llast = Ls[end]
+    # relative change of each block from the saved init: trained, another seed's init (ref), seed-independent entries (det, rms)
+    blocks, blocks_init, blocks_other = _blocks(enc), _blocks(enc_init), _blocks(enc_other)
+    change = Dict(n => _relchg(_flat(b), _flat(b0)) for ((n, b), (_, b0)) in zip(blocks, blocks_init))
+    ref_change = Dict(n => _relchg(_flat(b), _flat(b0)) for ((n, b), (_, b0)) in zip(blocks_other, blocks_init))
+    det_change = Dict(n => _detchg(b, b0, br) for ((n, b), (_, b0), (_, br)) in zip(blocks, blocks_init, blocks_other))
+    layer_names = ["L$i" for i in 1:length(enc.layers.layers)]
+    last_layer = layer_names[end]
 
-    t0 = time()
-    S = state_stats(m, Xin, R; bs, ids); GC.gc(); CUDA.functional() && CUDA.reclaim()
-    S0 = state_stats(m0, Xin, R; bs, ids)
-    lk = lr ? lrecon_lookups(m, Xin, gc) : (gene = NaN, slot = NaN)
-    t_fwd = time() - t0
+    fwd_start = time()
+    stats = state_stats(enc, Xin, ranks; bs = batch_size, ids)
+    GC.gc()
+    CUDA.functional() && CUDA.reclaim()
+    stats_init = state_stats(enc_init, Xin, ranks; bs = batch_size, ids)
+    lookup = is_lrecon ? lrecon_lookups(enc, Xin, gene_centre) : (gene = NaN, slot = NaN)
+    t_fwd = time() - fwd_start
 
     # pretext vs trivial (log.tsv, or pretext= / trivial= overrides)
-    pv, tv = pretext_from_log(ck, ex)
-    haskey(cfg, "pretext") && (pv = Float64(cfg["pretext"])); haskey(cfg, "trivial") && (tv = Float64(cfg["trivial"]))
-    ratio = (isfinite(pv) && isfinite(tv)) ? pv / tv : NaN
-    learned = isnan(ratio) ? "na" : ratio < 0.97 ? "yes" : "no"
-
-    # drug probe of the same name, if present
-    pdrug = NaN; pt = joinpath(cfg["results_dir"], "probe.tsv")
-    if isfile(pt)
-        L = [split(l, '\t') for l in readlines(pt)]; c = findfirst(==("drug_h2_test"), L[1])
-        for f in L[2:end]; f[1] == name && (pdrug = parse(Float64, f[c])); end
+    pretext_val, trivial_val = pretext_from_log(ckpt, extra)
+    if haskey(cfg, "pretext")
+        pretext_val = Float64(cfg["pretext"])
+    end
+    if haskey(cfg, "trivial")
+        trivial_val = Float64(cfg["trivial"])
+    end
+    ratio = (isfinite(pretext_val) && isfinite(trivial_val)) ? pretext_val / trivial_val : NaN
+    learned = if isnan(ratio)
+        "na"
+    elseif ratio < 0.97
+        "yes"
+    else
+        "no"
     end
 
-    # verdict, rules checked in order
-    x_pool, x_tok, x_txs, x_tot = S.pool_sd / S0.pool_sd, S.tok_sd / S0.tok_sd, S.var_tokxsmp / S0.var_tokxsmp, S.var_tot / S0.var_tot
-    mov = maximum(chg[l] for l in Ls); fpos = max(S.frac_gene, S.frac_rank)
-    verdict, vnote = if is_ref
+    # drug probe of the same name, if present
+    probe_drug = NaN
+    probe_path = joinpath(cfg["results_dir"], "probe.tsv")
+    if isfile(probe_path)
+        lines = [split(l, '\t') for l in readlines(probe_path)]
+        col = findfirst(==("drug_h2_test"), lines[1])
+        for fields in lines[2:end]
+            if fields[1] == name
+                probe_drug = parse(Float64, fields[col])
+            end
+        end
+    end
+
+    # verdict, rules checked in order; x_* = trained / init ratio
+    x_pool, x_tok, x_tokxsmp, x_tot = (stats.pool_sd / stats_init.pool_sd, stats.tok_sd / stats_init.tok_sd,
+                                       stats.var_tokxsmp / stats_init.var_tokxsmp, stats.var_tot / stats_init.var_tot)
+    moved = maximum(change[l] for l in layer_names)
+    frac_pos = max(stats.frac_gene, stats.frac_rank)
+    verdict, verdict_note = if is_ref
         "reference", "init checkpoint (seed $seed)"
-    elseif mov < 0.1
-        "near_init", @sprintf("transformer weights moved %.3g < 0.1 of init", mov)
-    elseif x_txs < 0.1 && fpos > 0.98
-        "token_uniform_collapse", @sprintf("h_L position-constant (gene share %.3f rank share %.3f, tokxsmp var x%.3g init)", S.frac_gene, S.frac_rank, x_txs)
+    elseif moved < 0.1
+        "near_init", @sprintf("transformer weights moved %.3g < 0.1 of init", moved)
+    elseif x_tokxsmp < 0.1 && frac_pos > 0.98
+        "token_uniform_collapse", @sprintf("h_L position-constant (gene share %.3f rank share %.3f, tokxsmp var x%.3g init)",
+                                           stats.frac_gene, stats.frac_rank, x_tokxsmp)
     elseif x_pool < 0.1
         "scale_collapse", @sprintf("pooled sd x%.3g init", x_pool)
     elseif x_pool > 1000
         "scale_blowup", @sprintf("pooled sd x%.3g init", x_pool)
-    elseif lk.gene < LOOKUP_MAX
-        "target_shortcut", @sprintf("lrecon target partly a lookup of the visible gene id: %.3f of trivial (< %.2f)", lk.gene, LOOKUP_MAX)
+    elseif lookup.gene < LOOKUP_MAX
+        "target_shortcut", @sprintf("lrecon target partly a lookup of the visible gene id: %.3f of trivial (< %.2f)",
+                                    lookup.gene, LOOKUP_MAX)
     elseif learned == "no"
-        "pretext_not_learned", @sprintf("pretext %.4g / trivial %.4g = %.3f >= 0.97", pv, tv, ratio)
+        "pretext_not_learned", @sprintf("pretext %.4g / trivial %.4g = %.3f >= 0.97", pretext_val, trivial_val, ratio)
     else
         "healthy", learned == "na" ? "no trivial baseline" : @sprintf("pretext %.3f of trivial", ratio)
     end
-    x_tot > 100 && (vnote *= @sprintf("; h_L variance x%.3g init", x_tot))
+    if x_tot > 100
+        verdict_note *= @sprintf("; h_L variance x%.3g init", x_tot)
+    end
 
-    row = (name = name, dataset = get(cfg, "dataset", "pb"), input = pcfg["input"], tokens = icfg["tokens"], objective = pcfg["objective"], verdict = verdict, pool_drug_test = pdrug,
-           pool_sd_med = S.pool_sd, pool_sd_x_init = x_pool, tok_sd_med = S.tok_sd, tok_sd_x_init = x_tok,
-           frac_sample = S.frac_sample, frac_gene = S.frac_gene, frac_rank = S.frac_rank, frac_tokxsmp = S.frac_tokxsmp,
-           var_tokxsmp = S.var_tokxsmp, var_tokxsmp_x_init = x_txs, var_tot_x_init = x_tot,
-           chg_value = chg["value"], chg_gene = chg["gene"], chg_L1 = chg["L1"], chg_L2 = chg[Llast], ref_L1 = ref["L1"], ref_L2 = ref[Llast],
-           det_value = det["value"], det_L1 = det["L1"], det_L2 = det[Llast], init_seed = seed, step = get(ex, "step", -1),
-           pretext = pv, trivial = tv, pretext_ratio = ratio, pretext_learned = learned, lookup_gene = lk.gene, lookup_slot = lk.slot, n_val = length(vs),
-           verdict_note = vnote * @sprintf("; fwd %.0fs total %.0fs", t_fwd, time() - t_start), ckpt = ck)
+    row = (name = name, dataset = get(cfg, "dataset", "pb"), input = pt_cfg["input"], tokens = input_cfg["tokens"],
+           objective = pt_cfg["objective"], verdict = verdict, pool_drug_test = probe_drug,
+           pool_sd_med = stats.pool_sd, pool_sd_x_init = x_pool, tok_sd_med = stats.tok_sd, tok_sd_x_init = x_tok,
+           frac_sample = stats.frac_sample, frac_gene = stats.frac_gene, frac_rank = stats.frac_rank,
+           frac_tokxsmp = stats.frac_tokxsmp, var_tokxsmp = stats.var_tokxsmp, var_tokxsmp_x_init = x_tokxsmp,
+           var_tot_x_init = x_tot, chg_value = change["value"], chg_gene = change["gene"], chg_L1 = change["L1"],
+           chg_L2 = change[last_layer], ref_L1 = ref_change["L1"], ref_L2 = ref_change[last_layer],
+           det_value = det_change["value"], det_L1 = det_change["L1"], det_L2 = det_change[last_layer],
+           init_seed = seed, step = get(extra, "step", -1), pretext = pretext_val, trivial = trivial_val,
+           pretext_ratio = ratio, pretext_learned = learned, lookup_gene = lookup.gene, lookup_slot = lookup.slot,
+           n_val = length(val_samples), verdict_note = verdict_note * @sprintf("; fwd %.0fs total %.0fs", t_fwd, time() - t_start),
+           ckpt = ckpt)
     append_row(joinpath(cfg["results_dir"], "health.tsv"), row)
     println(join(["$k=$(v isa AbstractFloat ? @sprintf("%.4g", v) : v)" for (k, v) in pairs(row)], " | "))
     println("appended to ", joinpath(cfg["results_dir"], "health.tsv"))

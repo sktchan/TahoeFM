@@ -1,4 +1,5 @@
-# transformer block, pre-LN (default) or post-LN (post = true, as BERT); same math as Flux.MultiHeadAttention, fused softmax from fastattn.jl
+# transformer block, pre-LN (default) or post-LN (post = true, as BERT); same math as Flux.MultiHeadAttention, fused
+# softmax from fastattn.jl
 
 struct Transf{A<:Flux.MultiHeadAttention, D<:Flux.Dropout, N<:Flux.LayerNorm, M<:Flux.Chain}
     mha::A
@@ -18,7 +19,8 @@ function Transf(embed_dim::Int, hidden_dim::Int; n_heads::Int, dropout_prob::Flo
     return Transf(mha, Flux.Dropout(dropout_prob), Flux.LayerNorm(embed_dim), mlp, Flux.LayerNorm(embed_dim), post)
 end
 
-# mask = attention mask (K x 1 x 1 x B Bool, true = a real key) for padded tokens, nothing = attend to every token
+# x: embed_dim (D) x tokens (L) x batch (B); mask = attention mask (K x 1 x 1 x B Bool, true = a real key) for padded
+# tokens, nothing = attend to every token
 function (tf::Transf)(x, mask = nothing)
     D, L, B = size(x)
     if tf.post

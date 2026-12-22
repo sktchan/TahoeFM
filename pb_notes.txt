@@ -1188,7 +1188,7 @@
         -- rlog hvg
             -- DONE sweeps, RUNNING finals (CPU)
         -- rmlp hvg
-            -- PENDING sweeps
+            -- RUNNING sweeps (CPU)
 
 
 -- next:

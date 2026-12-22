@@ -82,7 +82,8 @@ end
 const THREADS = 256
 
 function _launch!(kernel, out, args...)
-    L = size(out, 1); N = length(out) ÷ L
+    L = size(out, 1)
+    N = length(out) ÷ L   # columns of L values
     N == 0 && return out
     @cuda threads=THREADS blocks=cld(N, THREADS ÷ Int(WARP)) kernel(out, args..., Int32(L), Int32(N))
     return out
@@ -113,8 +114,11 @@ end
 
 # GPU forward on 3D views: S = k'q, mask, in-place softmax -> P, o = v * (P .* keep * scale)
 function _attn_fwd(kt, qt, vt, mask, keep, scale)
-    Lk, dh, nh, B = size(kt); Lq = size(qt, 2)
-    k3 = reshape(kt, Lk, dh, nh * B); q3 = reshape(qt, dh, Lq, nh * B); v3 = reshape(vt, dh, Lk, nh * B)
+    Lk, dh, nh, B = size(kt)
+    Lq = size(qt, 2)
+    k3 = reshape(kt, Lk, dh, nh * B)
+    q3 = reshape(qt, dh, Lq, nh * B)
+    v3 = reshape(vt, dh, Lk, nh * B)
     S = NNlib.batched_mul(k3, q3)                                   # (Lk, Lq, nh*B)
     if !isnothing(mask)
         S4 = reshape(S, Lk, Lq, nh, B)
@@ -133,16 +137,20 @@ function _attn_fwd(kt, qt, vt, mask, keep, scale)
 end
 
 # GPU primal (no gradient, e.g. eval): frees the (L x L) scores at once
-function attn_core(kt::CuArray{Float32,4}, qt::CuArray{Float32,4}, vt::CuArray{Float32,4}, mask, keep, scale)
+function attn_core(
+    kt::CuArray{Float32,4}, qt::CuArray{Float32,4}, vt::CuArray{Float32,4}, mask, keep, scale,
+)
     o, P, _, _, _ = _attn_fwd(kt, qt, vt, mask, keep, scale)
     CUDA.unsafe_free!(P)
     return reshape(o, size(vt, 1), size(qt, 2), size(kt, 3), size(kt, 4))
 end
 
 # GPU gradient: keeps only softmax output + Bool keep mask for the backward, frees every other (L x L) temporary at once
-function ChainRulesCore.rrule(::typeof(attn_core), kt::CuArray{Float32,4}, qt::CuArray{Float32,4}, vt::CuArray{Float32,4},
-                              mask, keep, scale)
-    Lk, dh, nh, B = size(kt); Lq = size(qt, 2)
+function ChainRulesCore.rrule(
+    ::typeof(attn_core), kt::CuArray{Float32,4}, qt::CuArray{Float32,4}, vt::CuArray{Float32,4}, mask, keep, scale,
+)
+    Lk, dh, nh, B = size(kt)
+    Lq = size(qt, 2)
     o, P, k3, q3, v3 = _attn_fwd(kt, qt, vt, mask, keep, scale)
     used = Ref(false)
     function attn_core_pullback(do4)
@@ -151,7 +159,9 @@ function ChainRulesCore.rrule(::typeof(attn_core), kt::CuArray{Float32,4}, qt::C
         g = unthunk(do4)
         if g isa ZeroTangent
             CUDA.unsafe_free!(P)
-            return (NoTangent(), ZeroTangent(), ZeroTangent(), ZeroTangent(), NoTangent(), NoTangent(), NoTangent())
+            return (
+                NoTangent(), ZeroTangent(), ZeroTangent(), ZeroTangent(), NoTangent(), NoTangent(), NoTangent(),
+            )
         end
         dO = reshape(g isa CuArray{Float32} ? g : CuArray{Float32}(g), dh, Lq, nh * B)
         keep3 = keep   # flat (Lk, Lq, nh*B)
@@ -172,12 +182,15 @@ function ChainRulesCore.rrule(::typeof(attn_core), kt::CuArray{Float32,4}, qt::C
         dk = NNlib.batched_mul(dP, NNlib.batched_transpose(q3))     # (Lk, dh, nh*B)
         dq = NNlib.batched_mul(NNlib.batched_transpose(k3), dP)     # (dh, Lq, nh*B)
         CUDA.unsafe_free!(dP)
-        return (NoTangent(), reshape(dk, Lk, dh, nh, B), reshape(dq, dh, Lq, nh, B), reshape(dv, dh, Lk, nh, B),
-                NoTangent(), NoTangent(), NoTangent())
+        return (
+            NoTangent(), reshape(dk, Lk, dh, nh, B), reshape(dq, dh, Lq, nh, B), reshape(dv, dh, Lk, nh, B),
+            NoTangent(), NoTangent(), NoTangent(),
+        )
     end
     return reshape(o, dh, Lq, nh, B), attn_core_pullback
 end
 
+# dropout on: p > 0 and active (active = nothing: only inside a gradient)
 _drop_active(d::Flux.Dropout, x) = d.p > 0 && (isnothing(d.active) ? NNlib.within_gradient(x) : d.active)
 
 # self-attention, same ops as Flux.MultiHeadAttention / NNlib.dot_product_attention (bias = nothing); returns y only
@@ -190,7 +203,13 @@ function attend(mha::Flux.MultiHeadAttention, x::AbstractArray{T,3}, mask) where
     qt = permutedims(q, (1, 3, 2, 4)) ./ √T(size(q, 1))
     vt = permutedims(v, (1, 3, 2, 4))
     d = mha.attn_drop
-    keep = _drop_active(d, x) ? Flux.ChainRulesCore.ignore_derivatives(() -> _keep_mask(d, (size(kt, 1), size(qt, 2), size(kt, 3) * size(kt, 4)), x)) : nothing
+    keep = if _drop_active(d, x)   # (Lk, Lq, nh*B)
+        Flux.ChainRulesCore.ignore_derivatives(
+            () -> _keep_mask(d, (size(kt, 1), size(qt, 2), size(kt, 3) * size(kt, 4)), x)
+        )
+    else
+        nothing
+    end
     o = attn_core(kt, qt, vt, mask, keep, T(1 / (1 - d.p)))
     o = permutedims(o, (1, 3, 2, 4))
     return mha.out_proj(NNlib.join_heads(o))

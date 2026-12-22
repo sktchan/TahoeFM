@@ -1447,7 +1447,55 @@
         -- rlog hvg
             -- DONE sweeps, RUNNING finals (CPU)
         -- rmlp hvg
-            -- PENDING sweeps
+            -- RUNNING sweeps (CPU)
+
+-- notes:
+    -- re: gene set
+        -- lvl2 need: rlog hvg, rmlp hvg
+            -- RUNNING
+        -- lvl3 need: elog hvg, rlog both, mlp all 4, rtf hvg? (all), etf hvg (pt, no-pt)?
+            -- TBD
+
+-- next:
+    -- label efficiency curves
+    -- mlps and logreg w/ same # parameters as tfs
+    -- accuracy vs. depth curves for tsc
+
+-- on hold:
+    -- set control test
+    -- top k accuracies
+    -- ablations
+        -- one arm scaled up architecture
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- lvl2 moa 5-fold split to combat plate shortcut
+    -- zero or one-shot unseen target cl on lvl3
+    -- input_scale if needed on mlp
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 21 2026 ###
+
+-- overview:
+    -- ETF hvg panel
+        -- pre-training TBD
+        -- fine-tuning 
+            -- log/mlp baselines DONE lvl2
+            -- no-pt tfs DONE lvl2
+            -- w-pt tfs TBD 
+
+-- running:
+    -- lvl3 (top-k panel)
+        -- no-pt tfs:
+            -- RUNNING finals; ETA
+        -- w-pt tfs:
+            -- RUNNING finals; ETA dec25ish
+    -- lvl2 gene set:
+        -- rlog hvg
+            -- DONE sweeps, RUNNING finals (CPU)
+        -- rmlp hvg
+            -- RUNNING sweeps (CPU)
 
 -- notes:
     -- re: gene set

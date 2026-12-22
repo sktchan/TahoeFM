@@ -28,9 +28,16 @@ def butina_clusters(groups, smiles, cutoff=0.4, radius=3, bits=2048):
 
 rows = [line.rstrip("\n").split("\t") for line in open(sys.argv[1])]
 drugs = [r[0] for r in rows]
-smiles = {r[0]: (r[1] if len(r) > 1 and r[1] and Chem.MolFromSmiles(r[1]) is not None else None) for r in rows}
+# SMILES of each drug; None if missing or not parsed by rdkit
+smiles = {
+    r[0]: (r[1] if len(r) > 1 and r[1] and Chem.MolFromSmiles(r[1]) is not None else None)
+    for r in rows
+}
 cluster_of = butina_clusters(drugs, smiles)
 with open(sys.argv[2], "w") as f:
     for d in drugs:
         f.write(f"{d}\t{cluster_of[d]}\n")
-print(f"{len(drugs)} drugs, {sum(s is None for s in smiles.values())} without a structure, {len(set(cluster_of.values()))} clusters")
+print(
+    f"{len(drugs)} drugs, {sum(s is None for s in smiles.values())} without a structure, "
+    f"{len(set(cluster_of.values()))} clusters"
+)
