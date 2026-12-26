@@ -272,11 +272,15 @@ end
 # their gene rows (0 elsewhere); topk_rank = (K + 1 - r) / K at the top-k genes; all = every gene; cells / cells_frac: lvl3_cell_features
 function lvl3_well_features(task::Lvl3Task, kind::AbstractString; data_path::AbstractString = default_data_path(),
                             cells_path::AbstractString = default_lvl3_cells_path(task.ref, task.source))
-    kind in ("cells", "cells_frac") && return lvl3_cell_features(task, kind; cells_path)
+    kind in ("cells", "cells_frac", "cells_rank") && return lvl3_cell_features(task, kind; cells_path)
+    kind in ("cells_hvg", "cells_hvg_rank") && return lvl3_cell_panel_features(task, kind)
     cols = unique(reduce(vcat, task.well_src))
     col_idx = Dict(c => j for (j, c) in enumerate(cols))
     X = if kind == "hvg"
         jldopen(f -> f["X_panel/hvg"][:, cols], data_path, "r")
+    elseif kind == "hvg_rank"
+        X_hvg, medians = jldopen(f -> (f["X_panel/hvg"][:, cols], f["medians"][f["panels"].hvg]), data_path, "r")
+        panel_rank_features(X_hvg, medians)
     elseif kind == "all"
         jldopen(f -> f["X"][:, cols], data_path, "r")
     elseif kind in ("topk", "topk_rank")
@@ -284,14 +288,14 @@ function lvl3_well_features(task::Lvl3Task, kind::AbstractString; data_path::Abs
         n_ids = jldopen(f -> length(f["medians"]), data_path, "r")
         kind == "topk" ? topk_value_features(ids, x, n_ids) : topk_features(ids, n_ids, cols)
     else
-        error("lvl3 well features: kind must be hvg, topk, topk_rank or all, got $kind")
+        error("lvl3 well features: kind must be hvg, hvg_rank, topk, topk_rank or all, got $kind")
     end
     return reduce(hcat, [vec(mean(Float64.(X[:, [col_idx[c] for c in src_cols]]); dims=2)) for src_cols in task.well_src])
 end
 
 # single-cell floors: cells = mean over the well's stored reference cells of each cell's top-k values at their gene
 # rows; cells_frac = that mean stacked on the
-# fraction of those cells with the gene in their top-k (every cell of test drugs, up to the file's cap otherwise;
+# fraction of those cells with the gene in their top-k; cells_rank = mean of their top-k rank features (every cell of test drugs, up to the file's cap otherwise;
 # scripts/prepare_lvl3_cells.jl)
 function lvl3_cell_features(task::Lvl3Task, kind::AbstractString; cells_path::AbstractString = default_lvl3_cells_path(task.ref, task.source))
     isfile(cells_path) || error("no lvl3 cell file $cells_path: build it with scripts/prepare_lvl3_cells.jl")
@@ -302,6 +306,8 @@ function lvl3_cell_features(task::Lvl3Task, kind::AbstractString; cells_path::Ab
     cols = unique(reduce(vcat, task.well_src))
     all(c -> haskey(file_pos, c), cols) || error("$cells_path lacks reference columns of $(task.name)")
     with_frac = kind == "cells_frac"
+    use_rank = kind == "cells_rank"
+    top_k = size(ids, 1)
     # per reference column: sums of the cells' top-k values and counts of cells with each gene in their top-k
     val_sums = zeros(n_ids, length(cols))
     frac_counts = with_frac ? zeros(n_ids, length(cols)) : val_sums
@@ -311,7 +317,7 @@ function lvl3_cell_features(task::Lvl3Task, kind::AbstractString; cells_path::Ab
         n_cells[j] = length(cell_range)
         @inbounds for i in cell_range, slot in 1:lens[i]
             gene = ids[slot, i]
-            val_sums[gene, j] += x[slot, i]
+            val_sums[gene, j] += use_rank ? Float32((top_k + 1 - slot) / top_k) : x[slot, i]
             if with_frac
                 frac_counts[gene, j] += 1
             end
@@ -322,6 +328,32 @@ function lvl3_cell_features(task::Lvl3Task, kind::AbstractString; cells_path::Ab
     well_mean(sums, src_cols) = vec(sum(sums[:, [col_idx[c] for c in src_cols]]; dims=2)) ./ sum(n_cells[[col_idx[c] for c in src_cols]])
     return reduce(hcat, [
         with_frac ? vcat(well_mean(val_sums, src_cols), well_mean(frac_counts, src_cols)) : well_mean(val_sums, src_cols)
+        for src_cols in task.well_src
+    ])
+end
+
+# the same floors on the hvg panel of the same cells: cells_hvg = mean values, cells_hvg_rank = mean rank features
+function lvl3_cell_panel_features(task::Lvl3Task, kind::AbstractString;
+                                  cells_path::AbstractString = default_lvl3_cells_path(task.ref, task.source; genes = "panel"))
+    isfile(cells_path) || error("no lvl3 cell file $cells_path: build it with scripts/prepare_lvl3_cells.jl genes=panel")
+    X, ptr, file_cols, medians = jldopen(f -> (f["X"], f["ptr"], f["cols"], f["medians"]), cells_path, "r")
+    file_pos = Dict(c => j for (j, c) in enumerate(file_cols))
+    cols = unique(reduce(vcat, task.well_src))
+    all(c -> haskey(file_pos, c), cols) || error("$cells_path lacks reference columns of $(task.name)")
+    sums = zeros(size(X, 1), length(cols))
+    n_cells = zeros(Int, length(cols))
+    Threads.@threads for j in eachindex(cols)
+        cell_range = ptr[file_pos[cols[j]]]:ptr[file_pos[cols[j]]+1]-1
+        n_cells[j] = length(cell_range)
+        for part in Iterators.partition(cell_range, 1000)
+            values = X[:, part]
+            feats = kind == "cells_hvg_rank" ? panel_rank_features(values, medians) : values
+            sums[:, j] .+= vec(sum(Float64.(feats); dims=2))
+        end
+    end
+    col_idx = Dict(c => j for (j, c) in enumerate(cols))
+    return reduce(hcat, [
+        vec(sum(sums[:, [col_idx[c] for c in src_cols]]; dims=2)) ./ sum(n_cells[[col_idx[c] for c in src_cols]])
         for src_cols in task.well_src
     ])
 end

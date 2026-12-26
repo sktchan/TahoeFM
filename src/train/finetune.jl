@@ -64,7 +64,7 @@ function finetune(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
         init_encoder!(enc, Symbol(cfg["init"]); seed, x_mean=enc_extra["x_mean"], x_sd=enc_extra["x_sd"])
     end
     y_train, y_val, y_test = y[splits.train], y[splits.val], y[splits.test]
-    model = Classifier(enc, n_classes; hidden_dim=cfg["hidden_dim"], drop_prob=drop)
+    model = Classifier(enc, n_classes; hidden_dim=Int(get(cfg, "head_dim", cfg["hidden_dim"])), drop_prob=drop)
     model = to_device(model)
     head_sd = if get(cfg, "head_init", false)
         head_init!(model, batches(dev, X_train[:, 1:min(5000, size(X_train, 2))], batch_size))

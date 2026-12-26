@@ -36,9 +36,9 @@ lvl3_dose_tag(doses) = Set(doses) == Set(LVL3_DOSES) ? "" :
 default_lvl3_path(ref::AbstractString = "CVCL_0459", source::AbstractString = "same", doses = LVL3_DOSES) =
     joinpath(PKG_DIR, "data", "lvl3_$(ref)_$(source)$(lvl3_dose_tag(doses)).jld2")
 # reference cells of a reference line and source (scripts/prepare_lvl3_cells.jl on the all-dose index; dose subsets read
-# the same file)
-default_lvl3_cells_path(ref::AbstractString = "CVCL_0459", source::AbstractString = "other") =
-    joinpath(PKG_DIR, "data", "lvl3_cells_$(ref)_$(source).jld2")
+# the same file); genes = panel: the same cells on the hvg panel
+default_lvl3_cells_path(ref::AbstractString = "CVCL_0459", source::AbstractString = "other"; genes::AbstractString = "topk") =
+    joinpath(PKG_DIR, "data", "lvl3_cells_$(ref)_$(source)$(genes == "panel" ? "_hvg" : "").jld2")
 
 # index of the task from the pseudobulk table. Wells: treated, at one of `doses`, off `drop_plates`, at their plate's dose
 # (drops the Adagrasib control wells on other-dose plates), with a reference source; examples = every other line of them.

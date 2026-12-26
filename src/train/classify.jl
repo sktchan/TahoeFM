@@ -57,6 +57,8 @@ end
 function train_classifier!(model, opt, grad, data, cfg::Dict, n_classes::Int; lr_scale! = nothing, extra::NamedTuple = (;),
                            feed = nothing, groups = nothing, val_groups = nothing)
     X_train, y_train, X_val, y_val, X_test, y_test = data
+    # wandb at the start, not the first eval: a sweep re-hands a trial that has not reported for hours
+    _wandb_on(cfg) && isnothing(WANDB_RUN[]) && log_wandb_init(cfg, get(cfg, "job_type", "finetune"))
     batch_size = cfg["batch_size"]
     total_steps = cfg["max_steps"]
     balanced = get(cfg, "balanced", cfg["level"] == "lvl2") == true

@@ -1,4 +1,4 @@
-# builds data/lvl3_cells_<index>.jld2 for the single-cell lvl3 arm: the reference line's cells of every reference column of a lvl3 index, as top-k tokens (16-bit)
+# builds data/lvl3_cells_<index>.jld2 for the single-cell lvl3 arm: the reference line's cells of every reference column of a lvl3 index, as top-k tokens (16-bit); genes=panel: the hvg panel values of the cells in that file
 using Pkg; Pkg.activate(joinpath(dirname(@__DIR__), "env", Sys.ARCH == :aarch64 ? "aarch64" : "x86_64"); io=devnull)
 using TahoeFM, JLD2, Random, Printf, Statistics
 const M = TahoeFM
@@ -15,6 +15,27 @@ meta = jldopen(f -> f["meta"], cfg["data_path"], "r")
 length(meta.well) == index["n_pb"] || error("lvl3 index $index_path was built on another pseudobulk table than $(cfg["data_path"])")
 cell_src = M.cell_source(cfg)
 t_start = time()
+
+# hvg panel (log1p CP10k, 32-bit) of exactly the cells of the top-k file
+if get(cfg, "genes", "topk") == "panel"
+    tokens = jldopen(M.default_lvl3_cells_path(index["ref"], index["source"]), "r") do f
+        (cells = f["cell"], cols = f["cols"], ptr = f["ptr"], test_cols = f["test_cols"], index = f["index"], n_pb = f["n_pb"])
+    end
+    tokens.n_pb == index["n_pb"] || error("the top-k cell file was built on another pseudobulk table")
+    panel_out = get(cfg, "out", M.default_lvl3_cells_path(index["ref"], index["source"]; genes = "panel"))
+    panel = cell_src.panels.hvg
+    X = Matrix{Float32}(undef, length(panel), length(tokens.cells))
+    read_order = sortperm(tokens.cells)
+    for (chunk_idx, positions) in enumerate(Iterators.partition(read_order, chunk_size))
+        X[:, positions] = M.read_cells(cell_src, tokens.cells[positions]; panel).X
+        @printf("  chunk %d / %d read | %.0f s\n", chunk_idx, cld(length(read_order), chunk_size), time() - t_start)
+        flush(stdout)
+    end
+    jldsave(panel_out; tokens.index, ref = index["ref"], tokens.n_pb, tokens.cols, tokens.ptr, cell = tokens.cells, tokens.test_cols,
+            panel, X, medians = cell_src.medians[panel])
+    @printf("wrote %s | %d cells x %d hvg genes | %.0f s\n", panel_out, size(X, 2), size(X, 1), time() - t_start)
+    exit()
+end
 ref_line = findfirst(==(index["ref"]), cell_src.lines)
 well_id = Dict(w => UInt16(i) for (i, w) in enumerate(cell_src.wells))
 cols = sort(unique(reduce(vcat, index["well_src"])))

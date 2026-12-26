@@ -1520,3 +1520,39 @@
     -- lvl2 moa 5-fold split to combat plate shortcut
     -- zero or one-shot unseen target cl on lvl3
     -- input_scale if needed on mlp
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 26 2026 ###
+
+-- running:
+    -- lvl3 (top-k panel)
+        -- done; nothing beats copy reference baseline
+        -- although transformers are better for sc than mlps 
+    -- lvl2 hvg:
+        -- done (lin, mlp, no-pt tfs)
+        -- TBD pre-trained tfs
+    -- lvl3 hvg:
+        -- RUNNING (lin, mlp, no-pt tfs); ETA dec28
+        -- TBD pre-trained tfs
+
+-- notes:
+    -- 
+
+-- next:
+    -- label efficiency curves
+        -- YES; next
+    -- accuracy vs. depth curves for tsc
+        -- YES; later
+    -- one arm scaled up architecture
+        -- MAYBE; later
+    -- zero or one-shot unseen target cl on lvl3
+        -- MAYBE; later
+    -- mlps and logreg w/ same # parameters as tfs
+        -- NO on logreg; DONE on mlp
+
+-- on hold:
+    -- top k accuracies
+    -- paired boostrapping
+    -- lvl2 moa 5-fold split to combat plate shortcut
+    -- input_scale if needed on mlp

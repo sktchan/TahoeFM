@@ -58,6 +58,12 @@ function rank_features(R::AbstractMatrix{<:Integer}, X::AbstractMatrix{<:Real})
     ))
 end
 
+# rank features of raw panel values, any float type
+function panel_rank_features(X::AbstractMatrix{<:Real}, medians)
+    values = Float32.(X)
+    return rank_features(gene_ranks(values, medians), values)
+end
+
 # topk tokens of a set of samples: gene ids (K x B, rows of the all-gene table, rank order) and the value channel input
 # (raw values, ETF values or RTF rank positions); len = real tokens per sample when the tail of a column is padding
 # (single cells with fewer than K detected genes; pad slots hold gene 1, value 0), nothing = no padding

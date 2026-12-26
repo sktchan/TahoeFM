@@ -38,19 +38,24 @@ struct Lvl3Units{R,F}
 end
 unit_input(units::Lvl3Units, unit_ids) = units.feat(units.raw[:, unit_ids])
 # top-k tokens with Int32 ids / lengths and Float32 values
+_tk32(x::AbstractMatrix) = Float32.(x)
 _tk32(x::TopkInput) = TopkInput(Int32.(x.ids), Float32.(x.v), isnothing(x.len) ? nothing : Int32.(x.len))
 
 # units of a config: the pseudobulk reference columns (dataset = pb) or the prepared reference cells (dataset = sc,
-# scripts/prepare_lvl3_cells.jl), top-k tokens;
+# scripts/prepare_lvl3_cells.jl), top-k tokens, or the hvg panel with genes = panel (transformers: tokens = panel);
 # model = nothing: transformer input (ETF / RTF tokens); emlp: top-k values at their gene rows (standardize: z per
 # feature on training units, clip); rmlp: top-k rank features
 function lvl3_units(cfg::Dict, task::Lvl3Task, sets, splits; model = nothing, data = nothing)
     top_k = Int(get(cfg, "top_k", 1024))
     sc = get(cfg, "dataset", "pb") == "sc"
+    genes = get(cfg, "genes", "topk")
+    genes in ("topk", "panel") || error("lvl3 genes must be topk or panel, got $genes")
+    panel = genes == "panel"
+    panel && get(cfg, "panel", "hvg") != "hvg" && error("lvl3 panel inputs are built for the hvg panel only")
     rng = MersenneTwister(Int(get(cfg, "sc_sample_seed", 42)))
     if sc
         topk_rule(cfg) == "median" || error("lvl3 reference cells hold median top-k tokens only")
-        path = get(cfg, "lvl3_cells_path", default_lvl3_cells_path(task.ref, task.source))
+        path = get(cfg, "lvl3_cells_path", default_lvl3_cells_path(task.ref, task.source; genes))
         isfile(path) || error("no lvl3 cell file $path: build it with scripts/prepare_lvl3_cells.jl")
         cell_file = load(path)
         n_pb = jldopen(pb_file -> length(pb_file["meta"].well), cfg["data_path"], "r")
@@ -61,29 +66,41 @@ function lvl3_units(cfg::Dict, task::Lvl3Task, sets, splits; model = nothing, da
         all(col -> haskey(file_pos, col), reduce(vcat, sets.src)) || error("$path lacks reference columns of $(task.name)")
         all(col -> col in test_cols, reduce(vcat, sets.src[unique(sets.ex[cond_exs(task, splits.test)])])) ||
             error("$path holds only some cells of test columns")
-        size(cell_file["ids"], 1) >= top_k || error("top_k $top_k > stored $(size(cell_file["ids"], 1))")
-        raw = TopkInput(
-            size(cell_file["ids"], 1) == top_k ? cell_file["ids"] : cell_file["ids"][1:top_k, :],
-            size(cell_file["x"], 1) == top_k ? cell_file["x"] : cell_file["x"][1:top_k, :],
-            min.(cell_file["len"], Int16(top_k)),
-        )
+        haskey(cell_file, "X") == panel || error("$path does not hold genes = $genes")
+        if panel
+            raw = cell_file["X"]
+        else
+            size(cell_file["ids"], 1) >= top_k || error("top_k $top_k > stored $(size(cell_file["ids"], 1))")
+            raw = TopkInput(
+                size(cell_file["ids"], 1) == top_k ? cell_file["ids"] : cell_file["ids"][1:top_k, :],
+                size(cell_file["x"], 1) == top_k ? cell_file["x"] : cell_file["x"][1:top_k, :],
+                min.(cell_file["len"], Int16(top_k)),
+            )
+        end
         set_units = [
             shuffle(rng, reduce(vcat, [collect(ptr[file_pos[col]]:ptr[file_pos[col]+1]-1) for col in set_cols]))
             for set_cols in sets.src
         ]
-        # stand-in for the dataset: only the full gene table's statistics are read
-        tahoe = (full = (medians = cell_file["medians"], gene_mean = cell_file["gene_mean"], gene_sd = cell_file["gene_sd"]),)
+        # stand-in for the dataset: only the gene statistics are read (medians = the panel's)
+        tahoe = if panel
+            (medians = cell_file["medians"],)
+        else
+            (full = (medians = cell_file["medians"], gene_mean = cell_file["gene_mean"], gene_sd = cell_file["gene_sd"]),)
+        end
     else
-        tahoe = cfg_data(merge(cfg, Dict("tokens" => "topk")), data; topk = true)
+        token_cfg = merge(cfg, Dict("tokens" => genes, "rank_shuffle" => false))
+        tahoe = cfg_data(token_cfg, data; topk = !panel)
         cols = sort(unique(reduce(vcat, sets.src)))
         pos = Dict(col => j for (j, col) in enumerate(cols))
-        raw = raw_input(tahoe, cols, merge(cfg, Dict("tokens" => "topk", "rank_shuffle" => false)))
+        raw = raw_input(tahoe, cols, token_cfg)
         set_units = [[pos[col] for col in set_cols] for set_cols in sets.src]
     end
-    n_ids = length(tahoe.full.medians)
+    n_ids = lvl3_n_ids(tahoe, panel)
     if isnothing(model)
         input = parse_input(cfg["input"])
         feat = x -> model_input(input, _tk32(x), tahoe, cfg)
+    elseif model == "rmlp" && panel
+        feat = x -> panel_rank_features(x, tahoe.medians)
     elseif model == "rmlp"
         feat = x -> topk_features(x.ids, n_ids, 1:size(x, 2); len = x.len)
     elseif model == "emlp"
@@ -94,7 +111,7 @@ function lvl3_units(cfg::Dict, task::Lvl3Task, sets, splits; model = nothing, da
         end
         use_z = _flag(get(cfg, "standardize", false))
         clip = Float32(get(cfg, "clip", 10))
-        value_feats(x) = topk_value_features(x.ids, x.v, n_ids; len = x.len)
+        value_feats(x) = panel ? Float32.(x) : topk_value_features(x.ids, x.v, n_ids; len = x.len)
         mu, sd = if use_z
             feats = value_feats(raw[:, train_units])
             sd_feat = vec(std(feats; dims=2))
@@ -114,6 +131,9 @@ function lvl3_units(cfg::Dict, task::Lvl3Task, sets, splits; model = nothing, da
     end
     return Lvl3Units(raw, set_units, feat, sc), tahoe
 end
+
+# rows of the gene table: the panel genes, or every gene for top-k tokens
+lvl3_n_ids(tahoe, panel::Bool) = panel ? length(tahoe.medians) : length(tahoe.full.medians)
 
 # per-gene mean / sd of the training examples: targets are z-scored with them, predictions mapped back
 function lvl3_ystats(task::Lvl3Task, train)
@@ -402,14 +422,17 @@ function finetune_lvl3(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
     mode = cfg["mode"]
     input = parse_input(cfg["input"])
     drop = Float64(cfg["drop_prob"])
-    get(cfg, "tokens", "topk") == "topk" || error("lvl3 reads top-k tokens (tokens = topk)")
-    cfg = merge(cfg, Dict("tokens" => "topk"))
+    tokens = get(cfg, "tokens", "topk")   # topk, or panel = the hvg genes
+    cfg = merge(cfg, Dict("tokens" => tokens, "genes" => tokens))
     obj_name = "none"
     enc_extra = Dict{String,Any}("init_scheme" => get(cfg, "init", "default"), "x_mean" => 0.0, "x_sd" => 1.0)
     # a pretrained / random encoder keeps its pretraining norm and ETF input scaling
     if mode in ("pretrained", "random")
         pt_cfg = ckpt_config(cfg["ckpt"])
-        token_set(pt_cfg) == "topk" || error("lvl3 needs a top-k checkpoint, got tokens $(token_set(pt_cfg))")
+        token_set(pt_cfg) == tokens || error("lvl3 tokens $tokens need a checkpoint with the same tokens, got $(token_set(pt_cfg))")
+        # panel rows are gene positions of one dataset's panel
+        tokens == "topk" || (get(pt_cfg, "dataset", "pb") == get(cfg, "dataset", "pb") && get(pt_cfg, "panel", "hvg") == "hvg") ||
+            error("panel checkpoint of another dataset or panel")
         if haskey(cfg, "topk_rule") && topk_rule(cfg) != topk_rule(pt_cfg)
             error("checkpoint topk_rule $(topk_rule(pt_cfg)) != finetune topk_rule $(cfg["topk_rule"])")
         end
@@ -422,10 +445,12 @@ function finetune_lvl3(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
     task, split_col, splits, sets, base, ceiling = lvl3_setup(cfg)
     units, tahoe = lvl3_units(cfg, task, sets, splits; data)
     n_out = size(task.Y, 1)
+    n_ids = lvl3_n_ids(tahoe, tokens == "panel")
+    n_rows = tokens == "panel" ? n_ids : Int(get(cfg, "top_k", 1024))   # RTF rank table rows
     if mode == "scratch"
         seed_all!(seed)
         enc = Encoder(
-            input; n_genes = length(tahoe.full.medians), n_ranks = Int(get(cfg, "top_k", 1024)),
+            input; n_genes = n_ids, n_ranks = n_rows,
             embed_dim = cfg["embed_dim"], hidden_dim = cfg["hidden_dim"], n_heads = cfg["n_heads"],
             n_layers = cfg["n_layers"], drop_prob = drop, norm = cfg["norm"],
         )
@@ -442,8 +467,7 @@ function finetune_lvl3(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
     elseif mode in ("pretrained", "random")
         enc, pt_cfg, enc_extra = load_encoder(cfg["ckpt"]; random = (mode == "random"), init_seed = get(cfg, "init_seed", 0))
         pt_cfg["input"] == cfg["input"] || error("checkpoint input $(pt_cfg["input"]) != finetune input $(cfg["input"])")
-        n_genes(enc) == length(tahoe.full.medians) ||
-            error("checkpoint gene table $(n_genes(enc)) != $(length(tahoe.full.medians)) genes")
+        n_genes(enc) == n_ids || error("checkpoint gene table $(n_genes(enc)) != $n_ids genes")
         enc = set_dropout(enc, drop)
         obj_name = pt_cfg["objective"]
         seed_all!(seed)
@@ -461,9 +485,9 @@ function finetune_lvl3(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
     opt = lvl3_no_decay!(Flux.setup(Optimisers.AdamW(lr, (0.9, 0.999), Float64(get(cfg, "weight_decay", 0.0))), model))
     # lr x factor (warmup)
     lr_scale!(factor) = Optimisers.adjust!(opt, lr * factor)
+    arm = cfg["input"] * (tokens == "panel" ? "_panel" : "")
     name = get(
-        cfg, "run_name",
-        (obj_name == "none" ? "$(mode)_$(cfg["input"])" : "$(mode)_$(obj_name)_$(cfg["input"])") * "_lvl3_$(lvl3_arm(cfg))",
+        cfg, "run_name", (obj_name == "none" ? "$(mode)_$(arm)" : "$(mode)_$(obj_name)_$(arm)") * "_lvl3_$(lvl3_arm(cfg))",
     )
     dir = run_dir(cfg, "finetune", name)
     cfg = merge(cfg, Dict("wandb_name" => "$(name)_s$(seed)_split$(task.seeds[split_col])"))
@@ -474,7 +498,7 @@ function finetune_lvl3(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
     # finetuned encoders as checkpoints that load_encoder and the probe read (<dir>/final, <dir>/best), as finetune() for lvl1 / lvl2
     if get(cfg, "save_model", true)
         ckpt_extra = Dict{String,Any}(
-            "n_genes" => length(tahoe.full.medians), "n_ranks" => Int(get(cfg, "top_k", 1024)), "tokens" => "topk",
+            "n_genes" => n_ids, "n_ranks" => n_rows, "tokens" => tokens,
             "init_scheme" => string(enc_extra["init_scheme"]), "x_mean" => enc_extra["x_mean"], "x_sd" => enc_extra["x_sd"],
             "stage" => "finetune", "level" => "lvl3", "mode" => mode, "git" => git_hash(), "gpu" => gpu_name(),
         )
@@ -492,8 +516,8 @@ function finetune_lvl3(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
     )
 end
 
-# lvl3 MLP baselines on the reference units: emlp (top-k values, z with standardize) / rmlp (top-k rank features); ids /
-# ridge / linear: scripts/lvl3_baselines.jl
+# lvl3 MLP baselines on the reference units: emlp (top-k values, z with standardize) / rmlp (top-k rank features), or the
+# hvg panel with genes = panel; ids / ridge / linear: scripts/lvl3_baselines.jl
 function baseline_lvl3(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
     set_math!(cfg)
     model_name = cfg["model"]
@@ -510,7 +534,7 @@ function baseline_lvl3(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
     y_stats = lvl3_ystats(task, splits.train)
     model = to_device(lvl3_init_ids!(
         MLPRegressor(
-            length(tahoe.full.medians), length(task.targets), length(task.plates), n_out;
+            size(unit_input(units, 1:1), 1), length(task.targets), length(task.plates), n_out;
             hidden_dim = Int(get(cfg, "mlp_hidden_dim", 1024)), n_layers = Int(get(cfg, "n_layers", 2)), drop_prob = drop,
         ),
         task, splits.train, y_stats,
@@ -518,7 +542,8 @@ function baseline_lvl3(cfg::Dict; data::Union{Nothing,TahoeData} = nothing)
     opt = lvl3_no_decay!(Flux.setup(Optimisers.AdamW(lr, (0.9, 0.999), weight_decay), model))
     name = get(
         cfg, "run_name",
-        "$(model_name)$(model_name == "emlp" && _flag(get(cfg, "standardize", false)) ? "_z" : "")_lvl3_$(lvl3_arm(cfg))",
+        "$(model_name)$(model_name == "emlp" && _flag(get(cfg, "standardize", false)) ? "_z" : "")\
+         $(get(cfg, "genes", "topk") == "panel" ? "_panel" : "")_lvl3_$(lvl3_arm(cfg))",
     )
     dir = run_dir(cfg, "baseline", name)
     cfg = merge(cfg, Dict("wandb_name" => "$(name)_s$(seed)_split$(task.seeds[split_col])", "job_type" => "baseline"))

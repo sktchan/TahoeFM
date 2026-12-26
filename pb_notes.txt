@@ -1243,3 +1243,36 @@
     -- T1: honestly not sure if we need
     -- LDA probe: much later issue
     -- paired boostrapping
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 26 2026 ###
+
+-- running:
+    -- lvl3 (top-k panel)
+        -- done; nothing beats copy reference baseline
+        -- except expression MLP
+    -- lvl2 hvg:
+        -- done (lin, mlp, no-pt tfs)
+        -- TBD pre-trained tfs
+    -- lvl3 hvg:
+        -- done (lin, mlp, no-pt tfs)
+        -- TBD pre-trained tfs
+
+-- next:
+    -- label efficiency curves
+        -- YES; next
+    -- one arm scaled up architecture
+        -- MAYBE
+    -- input_scale if needed on mlp (like 0.1x or 0.3x etc)
+    -- redo lvl2 mlp since param matched > current ones?
+        -- NO...??? 
+    -- MoA probe on lvl2
+        -- DONE
+
+-- notes:
+    -- 
+
+-- on hold:
+    -- 5 fold where each compound is tested once in lvl3
+    -- paired boostrapping

@@ -158,7 +158,7 @@ function global_stats(tahoe::TahoeData)
 end
 
 # ETF input scaling with the train stats: raw, gene (per-gene z) or global (one mean / sd), clipped +-10
-function etf_scale(X::AbstractMatrix, tahoe::TahoeData, how::AbstractString)
+function etf_scale(X::AbstractMatrix, tahoe, how::AbstractString)
     how == "raw" && return Matrix{Float32}(X)
     mu, sd = if how == "gene"
         (tahoe.gene_mean, tahoe.gene_sd)
